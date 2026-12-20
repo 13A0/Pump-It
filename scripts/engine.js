@@ -1,6 +1,7 @@
 import {
   projects as projectDefinitions,
   events as eventDefinitions,
+  milestonePercentages,
 } from "../data/content.js";
 import * as production from "./systems/production.js";
 import * as progression from "./systems/progression.js";
@@ -68,8 +69,9 @@ export class Game {
   }
 
   buy(id) {
+    if (this.blocked) return false;
     const price = this.cost(id);
-    if (this.blocked || this.run.wallet < price) return false;
+    if (this.run.wallet < price) return false;
     this.run.wallet -= price;
     this.run.levels[id] = (this.run.levels[id] || 0) + 1;
     this.check();
@@ -79,27 +81,37 @@ export class Game {
     return progression.unlock(this, id);
   }
 
+  get equipmentLevels() {
+    return Object.values(this.run?.levels ?? {}).reduce(
+      (total, level) => total + level,
+      0,
+    );
+  }
+
+  get comboMultiplier() {
+    return this.run?.streak >= 5 ? 1.5 + (this.permanent().combo || 0) : 1;
+  }
+
   pump() {
     if (this.blocked) return null;
-    const r = this.run;
-    r.streak =
-      r.elapsed - r.lastTap <= STREAK_SECONDS ? Math.min(5, r.streak + 1) : 1;
-    r.lastTap = r.elapsed;
-    r.pumps++;
+    const run = this.run;
+    run.streak =
+      run.elapsed - run.lastTap <= STREAK_SECONDS
+        ? Math.min(5, run.streak + 1)
+        : 1;
+    run.lastTap = run.elapsed;
+    run.pumps++;
     const crit = this.random() < (this.permanent().crit || 0);
-    const amount =
-      this.rates().tap *
-      (r.streak >= 5 ? 1.5 + (this.permanent().combo || 0) : 1) *
-      (crit ? 3 : 1);
+    const amount = this.rates().tap * this.comboMultiplier * (crit ? 3 : 1);
     this.add(amount, "manual");
     return { amount, crit };
   }
   add(amount, source) {
-    const r = this.run;
+    const run = this.run;
     if (this.blocked || !Number.isFinite(amount) || amount <= 0) return;
-    r.wallet += amount;
-    r.produced += amount;
-    r[source === "manual" ? "manualWater" : "autoWater"] += amount;
+    run.wallet += amount;
+    run.produced += amount;
+    run[source === "manual" ? "manualWater" : "autoWater"] += amount;
     this.check();
   }
   check() {
@@ -148,19 +160,22 @@ export class Game {
       // Integrate only to the next state change, so frame size cannot extend bonuses.
       let step = Math.min(remaining, run.nextEvent - run.elapsed);
       if (run.streak > 0) step = Math.min(step, streakLeft);
-      for (const effect of run.effects)
-        if (effect.left > EPSILON) step = Math.min(step, effect.left);
-      if (run.effects.some((effect) => effect.left <= EPSILON))
+      if (run.effects.some((effect) => effect.left <= EPSILON)) {
         run.effects = run.effects.filter((effect) => effect.left > EPSILON);
+      }
+      for (const effect of run.effects) {
+        step = Math.min(step, effect.left);
+      }
       const rate = this.rates().auto;
-      const milestone = [25, 50, 75].find(
+      const milestone = milestonePercentages.find(
         (percent) => !run.milestones.includes(percent),
       );
-      const target = milestone
-        ? (this.project.goal * milestone) / 100
-        : this.objectiveMet() && run.produced < this.project.goal
-          ? this.project.goal
-          : Infinity;
+      let target = Infinity;
+      if (milestone) {
+        target = (this.project.goal * milestone) / 100;
+      } else if (this.objectiveMet() && run.produced < this.project.goal) {
+        target = this.project.goal;
+      }
       const waterLeft = target - run.produced;
       const targetTime = rate > 0 ? waterLeft / rate : Infinity;
       // Stop at decisions as well as timed effects; slow frames must not overshoot.
@@ -171,8 +186,9 @@ export class Game {
       step = Math.min(step, targetTime);
       run.elapsed += step;
       for (const effect of run.effects) effect.left -= step;
-      if (run.effects.some((effect) => effect.left <= EPSILON))
+      if (run.effects.some((effect) => effect.left <= EPSILON)) {
         run.effects = run.effects.filter((effect) => effect.left > EPSILON);
+      }
       if (run.elapsed - run.lastTap >= STREAK_SECONDS - EPSILON) run.streak = 0;
       this.add(step === targetTime ? waterLeft : rate * step, "auto");
       remaining -= step;

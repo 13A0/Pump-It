@@ -2,8 +2,8 @@ import { events } from "../../data/content.js";
 
 export function triggerEvent(game, id) {
   if (game.blocked) return false;
-  const e = events.find((e) => e.id === id);
-  if (!e) return false;
+  const event = events.find((event) => event.id === id);
+  if (!event) return false;
   game.run.pending = { type: "event", id };
   game.run.eventCount++;
   return true;
@@ -14,28 +14,31 @@ export function eventCost(game, choice) {
 }
 
 export function chooseEvent(game, index) {
-  const r = game.run;
-  if (!Number.isInteger(index) || index < 0 || r?.pending?.type !== "event")
+  const run = game.run;
+  if (!Number.isInteger(index) || index < 0 || run?.pending?.type !== "event")
     return false;
-  const e = events.find((e) => e.id === r.pending.id),
-    c = e.choices[index];
+  const event = events.find((event) => event.id === run.pending.id);
+  const choice = event.choices[index];
+  if (!choice) return false;
+  const price = game.eventCost(choice);
   if (
-    !c ||
-    r.wallet < game.eventCost(c) ||
-    (c.skill && !game.state.skills.includes(c.skill))
+    run.wallet < price ||
+    (choice.skill && !game.state.skills.includes(choice.skill))
   )
     return false;
-  r.wallet -= game.eventCost(c);
-  let effect = c.effect,
-    outcome = c.name;
-  if (c.risk !== undefined) {
+  run.wallet -= price;
+  let effect = choice.effect;
+  let outcome = choice.name;
+  if (choice.risk !== undefined) {
     const success =
       game.random() <
       Math.min(
         0.95,
-        c.risk + (game.permanent().luck || 0) + (r.levels.filter || 0) * 0.03,
+        choice.risk +
+          (game.permanent().luck || 0) +
+          (run.levels.filter || 0) * 0.03,
       );
-    effect = success ? c.success : c.failure;
+    effect = success ? choice.success : choice.failure;
     outcome += success ? " — success" : " — failed";
   }
   if (effect) {
@@ -44,7 +47,7 @@ export function chooseEvent(game, index) {
       (effect.manual || 1) < 1 ||
       (effect.auto || 1) < 1 ||
       (effect.cost || 1) > 1;
-    r.effects.push({
+    run.effects.push({
       ...effect,
       left:
         effect.duration *
@@ -53,10 +56,10 @@ export function chooseEvent(game, index) {
           : 1),
     });
   }
-  if (c.followup) r.followup = c.followup;
-  r.log.unshift(`${e.name}: ${outcome}`);
-  r.log = r.log.slice(0, 8);
-  r.pending = null;
-  r.nextEvent = r.elapsed + game.project.eventEvery;
+  if (choice.followup) run.followup = choice.followup;
+  run.log.unshift(`${event.name}: ${outcome}`);
+  run.log = run.log.slice(0, 8);
+  run.pending = null;
+  run.nextEvent = run.elapsed + game.project.eventEvery;
   return true;
 }

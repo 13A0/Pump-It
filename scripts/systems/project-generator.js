@@ -10,8 +10,8 @@ const pick = (items, random) =>
     Math.min(items.length - 1, Math.max(0, Math.floor(random() * items.length)))
   ];
 const round = (n) => Math.round(n * 100) / 100;
-export const signature = (p) =>
-  `${p.templateId}|${p.objectiveId}|${p.conditionIds.join("+")}`;
+export const signature = (project) =>
+  `${project.templateId}|${project.objectiveId}|${project.conditionIds.join("+")}`;
 export function buildProject(
   template,
   tierIndex,
@@ -19,13 +19,17 @@ export function buildProject(
   objective,
   conditions,
 ) {
-  conditions = [...conditions].sort((a, b) => a.id.localeCompare(b.id));
-  const tier = projectTiers[tierIndex],
-    ids = conditions.map((c) => c.id).sort();
+  const sortedConditions = [...conditions].sort((a, b) =>
+    a.id.localeCompare(b.id),
+  );
+  const tier = projectTiers[tierIndex];
+  const ids = sortedConditions.map((condition) => condition.id).sort();
   const modifiers = { manual: 1, auto: 1, cost: 1, eventEvery: 1, severity: 1 };
-  for (const condition of conditions)
-    for (const [key, value] of Object.entries(condition.effect))
+  for (const condition of sortedConditions) {
+    for (const [key, value] of Object.entries(condition.effect)) {
       modifiers[key] *= value;
+    }
+  }
   const minPumps = ["manual", "both"].includes(objective.kind)
     ? Math.min(200, 16 + tierIndex * 8 + stage * 3)
     : 0;
@@ -85,56 +89,61 @@ export function buildProject(
     minPumps,
     minUpgrades,
     objective: requirements.join(" + "),
-    condition: `${conditions.map((c) => c.name).join(" + ")} · ${changes.join(" · ") || "standard production"} · events every ${eventEvery}s · incident duration ×${severity}`,
+    condition: `${sortedConditions.map((condition) => condition.name).join(" + ")} · ${changes.join(" · ") || "standard production"} · events every ${eventEvery}s · incident duration ×${severity}`,
   };
 }
 export function generateOffers(state, random) {
-  const stage = state.completed,
-    history = state.recentProjects || [],
-    usedTypes = new Set(),
-    usedConditions = new Set();
+  const stage = state.completed;
+  const history = state.recentProjects || [];
+  const usedLocations = new Set();
+  const usedConditions = new Set();
   const recent = new Map(history.map((key, index) => [key, index]));
   const templates = projects.filter(
     (p) =>
       (!p.unlock || stage >= p.unlock) &&
       (!p.skill || state.skills.includes(p.skill)),
   );
-  const offers = projectTiers.map((tier, tierIndex) => {
-    const level = stage + tierIndex * 2,
-      budget = Math.min(4, Math.max(1, Math.floor(stage / 3) + tierIndex));
+  const offers = projectTiers.map((_, tierIndex) => {
+    const level = stage + tierIndex * 2;
+    const budget = Math.min(4, Math.max(1, Math.floor(stage / 3) + tierIndex));
     const available = projectConditions.filter(
       (c) =>
         c.minLevel <= level &&
         c.weight <= budget &&
         (level === 0 ? c.id === "stable" : c.id !== "stable"),
     );
-    let sets = available.map((c) => [c]);
+    let conditionSets = available.map((condition) => [condition]);
     if (stage >= rules.secondConditionAt && tierIndex > 0) {
       const pairs = [];
       for (let i = 0; i < available.length; i++)
         for (let j = i + 1; j < available.length; j++)
           if (available[i].weight + available[j].weight <= budget)
             pairs.push([available[i], available[j]]);
-      if (pairs.length) sets = pairs;
+      if (pairs.length) conditionSets = pairs;
     }
     const objectives = projectObjectives.filter(
       (o) => o.minLevel <= level && (level === 0 ? o.id === "supply" : true),
     );
     let candidates = [];
-    for (const t of templates.filter((t) => !usedTypes.has(t.id)))
-      for (const o of objectives)
-        for (const c of sets)
+    for (const template of templates.filter(
+      (template) => !usedLocations.has(template.id),
+    )) {
+      for (const objective of objectives) {
+        for (const conditions of conditionSets) {
           candidates.push({
-            template: t,
-            objective: o,
-            conditions: c,
-            templateId: t.id,
-            objectiveId: o.id,
-            conditionIds: c.map((x) => x.id).sort(),
+            template,
+            objective,
+            conditions,
+            templateId: template.id,
+            objectiveId: objective.id,
+            conditionIds: conditions.map((condition) => condition.id).sort(),
           });
+        }
+      }
+    }
     // Prefer never/recently unoffered combinations. When exhausted, retire the oldest first.
-    const fresh = candidates.filter((p) => !recent.has(signature(p)));
-    if (fresh.length) candidates = fresh;
+    const freshCandidates = candidates.filter((p) => !recent.has(signature(p)));
+    if (freshCandidates.length) candidates = freshCandidates;
     else {
       const oldest = Math.min(
         ...candidates.map((p) => recent.get(signature(p))),
@@ -152,7 +161,7 @@ export function generateOffers(state, random) {
         "Project configuration must provide three eligible locations and valid objectives/conditions",
       );
     const choice = pick(candidates, random);
-    usedTypes.add(choice.templateId);
+    usedLocations.add(choice.templateId);
     usedConditions.add(choice.conditionIds.join("+"));
     return buildProject(
       choice.template,
@@ -168,36 +177,40 @@ export function generateOffers(state, random) {
   return offers;
 }
 // Reconstruct trusted display strings and exact numeric requirements from a compact recipe.
-export function validateGenerated(p) {
-  const template = projects.find((t) => t.id === p?.templateId),
-    objective = projectObjectives.find((o) => o.id === p?.objectiveId);
+export function validateGenerated(project) {
+  const template = projects.find(
+    (template) => template.id === project?.templateId,
+  );
+  const objective = projectObjectives.find(
+    (objective) => objective.id === project?.objectiveId,
+  );
   if (
     !template ||
     !objective ||
-    !Number.isSafeInteger(p.stage) ||
-    p.stage < 0 ||
-    p.stage > 1e8 ||
-    ![0, 1, 2].includes(p.tierIndex) ||
-    !Array.isArray(p.conditionIds) ||
-    p.conditionIds.length < 1 ||
-    p.conditionIds.length > 2 ||
-    new Set(p.conditionIds).size !== p.conditionIds.length
+    !Number.isSafeInteger(project.stage) ||
+    project.stage < 0 ||
+    project.stage > 1e8 ||
+    ![0, 1, 2].includes(project.tierIndex) ||
+    !Array.isArray(project.conditionIds) ||
+    project.conditionIds.length < 1 ||
+    project.conditionIds.length > 2 ||
+    new Set(project.conditionIds).size !== project.conditionIds.length
   )
     throw Error("Invalid generated project");
-  const conditions = p.conditionIds.map((id) =>
+  const conditions = project.conditionIds.map((id) =>
     projectConditions.find((c) => c.id === id),
   );
   if (conditions.some((c) => !c)) throw Error("Unknown project condition");
   const expected = buildProject(
     template,
-    p.tierIndex,
-    p.stage,
+    project.tierIndex,
+    project.stage,
     objective,
     conditions,
   );
   if (
     Object.keys(expected).some(
-      (key) => JSON.stringify(p[key]) !== JSON.stringify(expected[key]),
+      (key) => JSON.stringify(project[key]) !== JSON.stringify(expected[key]),
     )
   )
     throw Error("Project requirements were corrupted");

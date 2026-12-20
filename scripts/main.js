@@ -19,17 +19,25 @@ try {
     },
   };
 }
-const restored = load(storage),
-  game = new Game(restored.state),
-  art = new AssetManager(),
-  audio = new AudioManager(),
-  dialog = new Dialog($("dialog"));
-let shown = null,
-  menu = null,
-  last = performance.now(),
-  saveTime = 0,
-  pumpTimer;
-const notice = (text) => ($("notice").textContent = text);
+const restored = load(storage);
+const game = new Game(restored.state);
+const art = new AssetManager();
+const audio = new AudioManager();
+const dialog = new Dialog($("dialog"));
+
+let shownDecision = null;
+let menu = null;
+let lastFrame = performance.now();
+let lastSavedAt = 0;
+let pumpTimer;
+let lastRendered = 0;
+let pumpKey = null;
+
+const HUD_INTERVAL = 100;
+const SAVE_INTERVAL = 3000;
+function notice(text) {
+  $("notice").textContent = text;
+}
 const writeSave = createSaveWriter(storage);
 function persist() {
   const ok = writeSave(game.state);
@@ -41,17 +49,23 @@ art.mount($("scene"), "landscape");
 art.mount($("pump-sprite"), "pump");
 $("village").src = art.src("village");
 $("water-effect").src = art.src("water");
-for (const u of upgrades) {
+for (const upgrade of upgrades) {
   const button = document.createElement("button");
   button.className = "upgrade";
-  button.id = `upgrade-${u.id}`;
-  button.innerHTML = `<img src="${art.src(u.icon)}" alt=""><span><span class="level"></span><strong>${u.name}</strong><span class="description">${u.description}</span></span><span class="upgrade-price"></span>`;
+  button.id = `upgrade-${upgrade.id}`;
+  button.innerHTML = `<img src="${art.src(upgrade.icon)}" alt="">
+    <span>
+      <span class="level"></span>
+      <strong>${upgrade.name}</strong>
+      <span class="description">${upgrade.description}</span>
+    </span>
+    <span class="upgrade-price"></span>`;
   button.onclick = () => {
     if (dialog.element.open) return;
-    if (game.buy(u.id)) {
+    if (game.buy(upgrade.id)) {
       audio.play("purchase");
       notice(
-        `${u.name} improved. Your contributed water stays with the community.`,
+        `${upgrade.name} improved. Your contributed water stays with the community.`,
       );
       button.classList.remove("purchase-flash");
       void button.offsetWidth;
@@ -67,16 +81,15 @@ const render = createGameView(game, dialog);
 function dismiss() {
   dialog.close();
   menu = null;
-  shown = null;
-  last = performance.now();
+  shownDecision = null;
+  lastFrame = performance.now();
   sync();
   persist();
 }
-let lastRendered = 0;
 function sync(force = true) {
   const pending = game.run?.pending;
-  if (!menu && pending && shown !== pending) {
-    shown = pending;
+  if (!menu && pending && shownDecision !== pending) {
+    shownDecision = pending;
     force = true;
     if (pending.type === "milestone") showMilestone(pending);
     else if (pending.type === "event") showEvent(pending);
@@ -85,20 +98,24 @@ function sync(force = true) {
   const now = performance.now();
   if (
     force ||
-    (!game.blocked && !dialog.element.open && now - lastRendered >= 100)
+    (!game.blocked &&
+      !dialog.element.open &&
+      now - lastRendered >= HUD_INTERVAL)
   ) {
     render();
     lastRendered = now;
   }
 }
-function showMilestone(p) {
+function showMilestone(pending) {
   audio.play("milestone");
   dialog.choices({
-    eyebrow: `${p.percent}% MILESTONE / FIELD UPGRADE`,
+    eyebrow: `${pending.percent}% MILESTONE / FIELD UPGRADE`,
     title: "A little extra momentum.",
     description:
       "The community is growing. Choose one free upgrade for this expedition.",
-    items: p.choices.map((id) => ({ ...rewards.find((x) => x.id === id) })),
+    items: pending.choices.map((id) => ({
+      ...rewards.find((x) => x.id === id),
+    })),
     onConfirm: (id) => {
       if (game.chooseReward(id)) {
         notice("Milestone upgrade installed. Keep the water flowing!");
@@ -107,21 +124,27 @@ function showMilestone(p) {
     },
   });
 }
-function showEvent(p) {
-  const e = events.find((e) => e.id === p.id);
+function showEvent(pending) {
+  const event = events.find((event) => event.id === pending.id);
   dialog.choices({
-    eyebrow: e.category.toUpperCase(),
-    title: e.name,
-    description: e.description,
-    items: e.choices.map((c, i) => ({
-      id: i,
-      name: c.name,
-      description: c.description,
-      meta: `${c.cost ? `Cost: ${fmt(game.eventCost(c))} L · ` : ""}${c.skill && !game.state.skills.includes(c.skill) ? "Requires Repair protocol" : `Available: ${fmt(game.run.wallet)} L`}`,
-      disabled:
-        game.run.wallet < game.eventCost(c) ||
-        (c.skill && !game.state.skills.includes(c.skill)),
-    })),
+    eyebrow: event.category.toUpperCase(),
+    title: event.name,
+    description: event.description,
+    items: event.choices.map((choice, index) => {
+      const price = game.eventCost(choice);
+      const locked = choice.skill && !game.state.skills.includes(choice.skill);
+      const costLabel = choice.cost ? `Cost: ${fmt(price)} L � ` : "";
+      const availability = locked
+        ? "Requires Repair protocol"
+        : `Available: ${fmt(game.run.wallet)} L`;
+      return {
+        id: index,
+        name: choice.name,
+        description: choice.description,
+        meta: costLabel + availability,
+        disabled: game.run.wallet < price || locked,
+      };
+    }),
     onConfirm: (id) => {
       if (game.chooseEvent(id)) {
         notice(game.run.log[0]);
@@ -131,11 +154,24 @@ function showEvent(p) {
   });
 }
 function showResults() {
-  const r = game.run;
+  const run = game.run;
   audio.play("complete");
   $("scene").classList.add("celebrate");
   dialog.show(
-    `<div class="results-symbol" aria-hidden="true">✦</div><p class="eyebrow">PROJECT COMPLETE / CLEAN WATER IS FLOWING</p><h2>A community. A new beginning.</h2><p>${game.project.location} has a reliable water supply. Your knowledge carries forward.</p><div class="result-grid"><div><strong>+${r.reward} KP</strong><small>Permanent knowledge earned</small></div><div><strong>${time(r.elapsed)}</strong><small>Active expedition time</small></div><div><strong>${fmt(r.produced)} L</strong><small>Total water contributed</small></div><div><strong>${Object.values(r.levels).reduce((a, b) => a + b, 0)}</strong><small>Equipment levels acquired</small></div><div><strong>${r.eventCount}</strong><small>Events encountered</small></div><div><strong>${r.bonuses.length}</strong><small>Milestone decisions</small></div></div><p>By hand: ${fmt(r.manualWater)} L · By machine: ${fmt(r.autoWater)} L</p><div class="dialog-actions"></div>`,
+    `<div class="results-symbol" aria-hidden="true">✦</div>
+      <p class="eyebrow">PROJECT COMPLETE / CLEAN WATER IS FLOWING</p>
+      <h2>A community. A new beginning.</h2>
+      <p>${game.project.location} has a reliable water supply. Your knowledge carries forward.</p>
+      <div class="result-grid">
+        <div><strong>+${run.reward} KP</strong><small>Permanent knowledge earned</small></div>
+        <div><strong>${time(run.elapsed)}</strong><small>Active expedition time</small></div>
+        <div><strong>${fmt(run.produced)} L</strong><small>Total water contributed</small></div>
+        <div><strong>${game.equipmentLevels}</strong><small>Equipment levels acquired</small></div>
+        <div><strong>${run.eventCount}</strong><small>Events encountered</small></div>
+        <div><strong>${run.bonuses.length}</strong><small>Milestone decisions</small></div>
+      </div>
+      <p>By hand: ${fmt(run.manualWater)} L · By machine: ${fmt(run.autoWater)} L</p>
+      <div class="dialog-actions"></div>`,
   );
   const actions = dialog.body.querySelector(".dialog-actions");
   actions.append(
@@ -146,30 +182,26 @@ function showResults() {
 }
 function showProjects() {
   menu = "projects";
-  game.offers();
+  const offers = game.offers();
   persist();
   dialog.choices({
     eyebrow: `EXPEDITION ${game.state.completed + 1} / CHOOSE ONE OF THREE`,
     title: "Where will you make a difference?",
     description:
       "Each success raises the water target. Objectives and conditions vary independently. Knowledge stays; temporary progress resets.",
-    items: game.offers().map((p) => ({
-      id: p.id,
-      name: p.name,
-      description: `${p.location}. ${p.description}`,
-      meta: `${p.difficulty.toUpperCase()} · ${fmt(p.goal)} L · ${p.kp + (game.permanent().kp || 0)} KP<br>${p.condition}<br>Objective: ${p.objective}`,
+    items: offers.map((project) => ({
+      id: project.id,
+      name: project.name,
+      description: `${project.location}. ${project.description}`,
+      meta: `${project.difficulty.toUpperCase()} · ${fmt(project.goal)} L · ${project.kp + (game.permanent().kp || 0)} KP<br>${project.condition}<br>Objective: ${project.objective}`,
     })),
     onConfirm: (id) => {
       if (game.start(id)) {
-        menu = null;
-        shown = null;
-        dialog.close();
         $("scene").classList.remove("celebrate");
         notice(
           "Expedition underway. Pump or press Space to get water flowing.",
         );
-        persist();
-        sync();
+        dismiss();
       }
     },
     extra: (actions) =>
@@ -187,58 +219,36 @@ function showProjects() {
 function showSkills(back = "game") {
   menu = "skills";
   dialog.show(
-    `<p class="eyebrow">PERMANENT PROGRESSION / ${game.state.points} KNOWLEDGE POINTS</p><h2>Good ideas travel further.</h2><p>Follow a branch, or combine disciplines. Skills apply immediately and stay with you across expeditions.</p><p class="input-hint">Release controls before choosing a skill.</p><div class="skill-tree"></div><div class="dialog-actions"></div>`,
+    `<p class="eyebrow">PERMANENT PROGRESSION / ${game.state.points} KNOWLEDGE POINTS</p>
+      <h2>Good ideas travel further.</h2>
+      <p>Follow a branch, or combine disciplines. Skills apply immediately and stay with you across expeditions.</p>
+      <p class="input-hint">Release controls before choosing a skill.</p>
+      <div class="skill-tree"></div>
+      <div class="dialog-actions"></div>`,
   );
   const tree = dialog.body.querySelector(".skill-tree");
-  for (const branch of [...new Set(skills.map((s) => s.branch))]) {
-    const col = document.createElement("section");
-    col.className = "skill-branch";
-    const h = document.createElement("h3");
-    h.textContent = branch;
-    col.append(h);
-    for (const s of skills.filter((s) => s.branch === branch)) {
-      const owned = game.state.skills.includes(s.id),
-        locked = !s.requires.every((id) => game.state.skills.includes(id));
-      const b = dialog.button(
+  for (const branch of [...new Set(skills.map((skill) => skill.branch))]) {
+    const column = document.createElement("section");
+    column.className = "skill-branch";
+    const heading = document.createElement("h3");
+    heading.textContent = branch;
+    column.append(heading);
+    for (const skill of skills.filter((skill) => skill.branch === branch)) {
+      const owned = game.state.skills.includes(skill.id);
+      const missingRequirement = skill.requires.find(
+        (id) => !game.state.skills.includes(id),
+      );
+      const locked = Boolean(missingRequirement);
+      const button = dialog.button(
         "",
-        () => {
-          dialog.choices({
-            eyebrow: `${s.branch.toUpperCase()} / PERMANENT SKILL`,
-            title: s.name,
-            description: s.description,
-            items: [
-              {
-                id: s.id,
-                name: `Unlock for ${s.cost} KP`,
-                description: `You have ${game.state.points} KP. This bonus persists through every future expedition.`,
-              },
-            ],
-            onConfirm: (id) => {
-              if (game.unlock(id)) {
-                audio.play("purchase");
-                persist();
-                showSkills(back);
-                render();
-              }
-            },
-            extra: (actions) =>
-              actions.append(
-                dialog.button(
-                  "Back to tree",
-                  () => showSkills(back),
-                  false,
-                  "secondary",
-                ),
-              ),
-          });
-        },
-        owned || locked || game.state.points < s.cost,
+        () => showSkillUnlock(skill, back),
+        owned || locked || game.state.points < skill.cost,
         `skill-node ${owned ? "owned" : ""}`,
       );
-      b.innerHTML = `<strong>${s.name}</strong><span>${s.description}</span><small>${owned ? "✓ Unlocked" : locked ? `Requires ${skills.find((k) => k.id === s.requires[0]).name}` : `${s.cost} KP · ${game.state.points >= s.cost ? "Available" : "Save more knowledge"}`}</small>`;
-      col.append(b);
+      button.innerHTML = `<strong>${skill.name}</strong><span>${skill.description}</span><small>${owned ? "✓ Unlocked" : locked ? `Requires ${skills.find((required) => required.id === missingRequirement).name}` : `${skill.cost} KP · ${game.state.points >= skill.cost ? "Available" : "Save more knowledge"}`}</small>`;
+      column.append(button);
     }
-    tree.append(col);
+    tree.append(column);
   }
   dialog.body.querySelector(".dialog-actions").append(
     dialog.button(
@@ -246,7 +256,7 @@ function showSkills(back = "game") {
       () => {
         menu = null;
         if (back === "complete") {
-          shown = game.run.pending;
+          shownDecision = game.run.pending;
           showResults();
         } else if (back === "projects") showProjects();
         else dismiss();
@@ -255,10 +265,52 @@ function showSkills(back = "game") {
   );
   render();
 }
-function help() {
+function showSkillUnlock(skill, back) {
+  dialog.choices({
+    eyebrow: `${skill.branch.toUpperCase()} / PERMANENT SKILL`,
+    title: skill.name,
+    description: skill.description,
+    items: [
+      {
+        id: skill.id,
+        name: `Unlock for ${skill.cost} KP`,
+        description: `You have ${game.state.points} KP. This bonus persists through every future expedition.`,
+      },
+    ],
+    onConfirm: (id) => {
+      if (game.unlock(id)) {
+        audio.play("purchase");
+        persist();
+        showSkills(back);
+      }
+    },
+    extra: (actions) =>
+      actions.append(
+        dialog.button(
+          "Back to tree",
+          () => showSkills(back),
+          false,
+          "secondary",
+        ),
+      ),
+  });
+}
+
+function showHelp() {
   menu = "help";
   dialog.show(
-    `<p class="eyebrow">YOUR FIELD GUIDE</p><h2>Make every drop count.</h2><ol class="guide"><li>Pump water by clicking the yellow button or pressing <b>Space</b>. Five pumps within 1.2 seconds build a ×1.5 streak.</li><li><b>Available water</b> buys equipment. <b>Contributed water</b> only increases. Equipment is temporary; experiment with combinations.</li><li>At 25%, 50% and 75%, select a free upgrade, then confirm it. All decisions pause production and timers.</li><li>Events change production or equipment costs. Read the trade-offs. Negative effects expire during active play; there is no game-over.</li><li>Fill the target and finish the field objective to earn permanent KP. Spend it in four connected skill branches, then choose a new expedition.</li><li>Projects can be replayed. Easy options stay gentler than the other offers, but all tiers grow with each completed expedition. Saves include your current run and pending choices.</li></ol><p>Press P to pause. Hidden tabs pause automatically; there is no offline production. Manual rate excludes combo and critical bonuses.</p><div class="dialog-actions"></div>`,
+    `<p class="eyebrow">YOUR FIELD GUIDE</p>
+      <h2>Make every drop count.</h2>
+      <ol class="guide">
+        <li>Pump water by clicking the yellow button or pressing <b>Space</b>. Five pumps within 1.2 seconds build a ×1.5 streak.</li>
+        <li><b>Available water</b> buys equipment. <b>Contributed water</b> only increases. Equipment is temporary; experiment with combinations.</li>
+        <li>At 25%, 50% and 75%, select a free upgrade, then confirm it. All decisions pause production and timers.</li>
+        <li>Events change production or equipment costs. Read the trade-offs. Negative effects expire during active play; there is no game-over.</li>
+        <li>Fill the target and finish the field objective to earn permanent KP. Spend it in four connected skill branches, then choose a new expedition.</li>
+        <li>Projects can be replayed. Easy options stay gentler than the other offers, but all tiers grow with each completed expedition. Saves include your current run and pending choices.</li>
+      </ol>
+      <p>Press P to pause. Hidden tabs pause automatically; there is no offline production. Manual rate excludes combo and critical bonuses.</p>
+      <div class="dialog-actions"></div>`,
   );
   dialog.body
     .querySelector(".dialog-actions")
@@ -273,33 +325,32 @@ function pump() {
   $("scene").classList.add("pumping");
   clearTimeout(pumpTimer);
   pumpTimer = setTimeout(() => $("scene").classList.remove("pumping"), 500);
-  const f = document.createElement("span");
-  f.className = `floating ${result.crit ? "crit" : ""}`;
-  f.textContent = `${result.crit ? "PERFECT! " : ""}+${decimal(result.amount)}`;
-  $("floats").append(f);
-  setTimeout(() => f.remove(), 1000);
+  const floatingText = document.createElement("span");
+  floatingText.className = `floating ${result.crit ? "crit" : ""}`;
+  floatingText.textContent = `${result.crit ? "PERFECT! " : ""}+${decimal(result.amount)}`;
+  $("floats").append(floatingText);
+  setTimeout(() => floatingText.remove(), 1000);
   audio.play("pump");
   sync();
   if (game.run.pending) persist();
 }
-function toggle() {
+function togglePause() {
   if (dialog.element.open) return;
   if (!game.run || game.run.mode === "complete") {
     showProjects();
     return;
   }
   game.run.mode = game.run.mode === "paused" ? "running" : "paused";
-  last = performance.now();
+  lastFrame = performance.now();
   persist();
   render();
 }
 // Activate on release, never key repeat. The native button remains accessible with Enter/Space.
-let pumpKey = null;
 $("pump").onclick = pump;
 $("pump").addEventListener("keydown", (e) => {
   if (["Space", "Enter"].includes(e.code) && e.repeat) e.preventDefault();
 });
-$("pause").onclick = toggle;
+$("pause").onclick = togglePause;
 $("restart").onclick = () => {
   if (!game.run || game.run.mode === "complete" || dialog.element.open) return;
   menu = "restart";
@@ -329,7 +380,7 @@ $("skills").onclick = () =>
   showSkills(
     game.run?.mode === "complete" ? "complete" : game.run ? "game" : "projects",
   );
-$("help").onclick = help;
+$("help").onclick = showHelp;
 $("sound").onclick = () => {
   const enabled = audio.toggle();
   $("sound").textContent = enabled ? "Sound on" : "Sound off";
@@ -347,7 +398,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (!e.repeat) pumpKey = e.code;
   }
-  if (e.code === "KeyP" && !e.repeat) toggle();
+  if (e.code === "KeyP" && !e.repeat) togglePause();
 });
 document.addEventListener("keyup", (e) => {
   if (e.code === pumpKey) {
@@ -358,7 +409,7 @@ document.addEventListener("keyup", (e) => {
 document.addEventListener("visibilitychange", () => {
   pumpKey = null;
   if (document.hidden && game.run?.mode === "running") game.run.mode = "paused";
-  last = performance.now();
+  lastFrame = performance.now();
   persist();
   render();
 });
@@ -367,13 +418,13 @@ window.addEventListener("blur", () => {
   pumpKey = null;
 });
 function loop(now) {
-  const dt = (now - last) / 1000;
-  last = now;
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
   if (!dialog.element.open && !document.hidden) game.tick(dt);
   sync(false);
-  if (now - saveTime > 3000) {
+  if (now - lastSavedAt > SAVE_INTERVAL) {
     persist();
-    saveTime = now;
+    lastSavedAt = now;
   }
   requestAnimationFrame(loop);
 }

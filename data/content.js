@@ -1,3 +1,5 @@
+export const milestonePercentages = [25, 50, 75];
+
 export const upgrades = [
   {
     id: "handle",

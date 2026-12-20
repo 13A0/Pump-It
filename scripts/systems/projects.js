@@ -4,18 +4,20 @@ import { projects } from "../../data/content.js";
 export function offers(game) {
   if (!game.state.offers.length)
     game.state.offers = generateOffers(game.state, game.random);
-  return game.state.offers.map((p) =>
-    typeof p === "string" ? projects.find((t) => t.id === p) : p,
+  return game.state.offers.map((project) =>
+    typeof project === "string"
+      ? projects.find((template) => template.id === project)
+      : project,
   );
 }
 
 export function start(game, id) {
   if (game.run && game.run.mode !== "complete") return false;
-  const p = game.offers().find((p) => p.id === id);
-  if (!p) return false;
+  const project = game.offers().find((project) => project.id === id);
+  if (!project) return false;
   game.state.run = {
-    project: p.templateId || p.id,
-    projectSnapshot: structuredClone(p),
+    project: project.templateId || project.id,
+    projectSnapshot: structuredClone(project),
     mode: "running",
     wallet: game.permanent().starting || 0,
     produced: 0,
@@ -32,7 +34,7 @@ export function start(game, id) {
     manualWater: 0,
     autoWater: 0,
     eventCount: 0,
-    nextEvent: p.eventEvery,
+    nextEvent: project.eventEvery,
     followup: null,
     log: [],
     reward: 0,
@@ -44,27 +46,26 @@ export function start(game, id) {
 export function objectiveMet(game) {
   return (
     game.run.pumps >= (game.project.minPumps || 0) &&
-    Object.values(game.run.levels).reduce((a, b) => a + b, 0) >=
-      (game.project.minUpgrades || 0)
+    game.equipmentLevels >= (game.project.minUpgrades || 0)
   );
 }
 
 export function complete(game) {
-  const r = game.run;
-  if (r.mode === "complete") return;
-  r.mode = "complete";
-  r.reward = game.project.kp + (game.permanent().kp || 0);
-  game.state.points += r.reward;
+  const run = game.run;
+  if (run.mode === "complete") return;
+  run.mode = "complete";
+  run.reward = game.project.kp + (game.permanent().kp || 0);
+  game.state.points += run.reward;
   game.state.completed++;
   game.state.offers = [];
   game.state.history.unshift({
-    project: r.project,
+    project: run.project,
     expedition: game.project.id,
-    time: r.elapsed,
-    water: r.produced,
-    kp: r.reward,
+    time: run.elapsed,
+    water: run.produced,
+    kp: run.reward,
   });
   game.state.history = game.state.history.slice(0, 30);
-  r.pending = { type: "complete" };
-  r.effects = [];
+  run.pending = { type: "complete" };
+  run.effects = [];
 }

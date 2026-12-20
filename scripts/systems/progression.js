@@ -1,57 +1,61 @@
-import { skills, rewards } from "../../data/content.js";
+import { skills, rewards, milestonePercentages } from "../../data/content.js";
 
 export function permanent(game) {
   const result = {};
-  for (const s of skills.filter((s) => game.state.skills.includes(s.id)))
-    for (const [k, v] of Object.entries(s.effect))
-      result[k] = (result[k] || 0) + v;
+  for (const skill of skills.filter((skill) =>
+    game.state.skills.includes(skill.id),
+  )) {
+    for (const [key, value] of Object.entries(skill.effect))
+      result[key] = (result[key] || 0) + value;
+  }
   return result;
 }
 
 export function unlock(game, id) {
-  const s = skills.find((s) => s.id === id);
+  const skill = skills.find((skill) => skill.id === id);
   if (
-    !s ||
+    !skill ||
     game.state.skills.includes(id) ||
-    game.state.points < s.cost ||
-    !s.requires.every((id) => game.state.skills.includes(id))
+    game.state.points < skill.cost ||
+    !skill.requires.every((id) => game.state.skills.includes(id))
   )
     return false;
-  game.state.points -= s.cost;
+  game.state.points -= skill.cost;
   game.state.skills.push(id);
   return true;
 }
 
 export function check(game) {
-  const r = game.run;
-  for (const n of [25, 50, 75])
+  const run = game.run;
+  for (const percent of milestonePercentages) {
     if (
-      r.produced >= (game.project.goal * n) / 100 &&
-      !r.milestones.includes(n)
+      run.produced >= (game.project.goal * percent) / 100 &&
+      !run.milestones.includes(percent)
     ) {
-      r.milestones.push(n);
-      r.queue.push(n);
+      run.milestones.push(percent);
+      run.queue.push(percent);
     }
-  if (!r.pending && r.queue.length) {
-    const n = r.queue.shift();
-    const ids = rewards.map((x) => x.id);
+  }
+  if (!run.pending && run.queue.length) {
+    const percent = run.queue.shift();
+    const ids = rewards.map((reward) => reward.id);
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(game.random() * (i + 1));
       [ids[i], ids[j]] = [ids[j], ids[i]];
     }
-    r.pending = { type: "milestone", percent: n, choices: ids.slice(0, 3) };
+    run.pending = { type: "milestone", percent, choices: ids.slice(0, 3) };
   }
-  if (!r.pending && r.produced >= game.project.goal && game.objectiveMet())
+  if (!run.pending && run.produced >= game.project.goal && game.objectiveMet())
     game.complete();
 }
 
 export function chooseReward(game, id) {
-  const r = game.run;
-  if (r?.pending?.type !== "milestone" || !r.pending.choices.includes(id))
+  const run = game.run;
+  if (run?.pending?.type !== "milestone" || !run.pending.choices.includes(id))
     return false;
-  r.bonuses.push(id);
-  r.wallet += rewards.find((x) => x.id === id).effect.wallet || 0;
-  r.pending = null;
+  run.bonuses.push(id);
+  run.wallet += rewards.find((reward) => reward.id === id).effect.wallet || 0;
+  run.pending = null;
   game.check();
   return true;
 }
