@@ -92,6 +92,47 @@ export function buildProject(
     condition: `${sortedConditions.map((condition) => condition.name).join(" + ")} · ${changes.join(" · ") || "standard production"} · events every ${eventEvery}s · incident duration ×${severity}`,
   };
 }
+
+function eligibleConditions(stage, tierIndex, level) {
+  const budget = Math.min(4, Math.max(1, Math.floor(stage / 3) + tierIndex));
+  const available = projectConditions.filter(
+    (c) =>
+      c.minLevel <= level &&
+      c.weight <= budget &&
+      (level === 0 ? c.id === "stable" : c.id !== "stable"),
+  );
+
+  if (stage >= rules.secondConditionAt && tierIndex > 0) {
+    const pairs = [];
+    for (let i = 0; i < available.length; i++)
+      for (let j = i + 1; j < available.length; j++)
+        if (available[i].weight + available[j].weight <= budget)
+          pairs.push([available[i], available[j]]);
+    if (pairs.length) return pairs;
+  }
+
+  return available.map((condition) => [condition]);
+}
+
+// Avoid recent recipes first, then vary the conditions within this offer.
+function chooseCandidate(candidates, recent, usedConditions, random) {
+  const freshCandidates = candidates.filter((p) => !recent.has(signature(p)));
+  if (freshCandidates.length) candidates = freshCandidates;
+  else {
+    const oldest = Math.min(...candidates.map((p) => recent.get(signature(p))));
+    candidates = candidates.filter((p) => recent.get(signature(p)) === oldest);
+  }
+  const varied = candidates.filter(
+    (p) => !usedConditions.has(p.conditionIds.join("+")),
+  );
+  if (varied.length) candidates = varied;
+  if (!candidates.length)
+    throw Error(
+      "Project configuration must provide three eligible locations and valid objectives/conditions",
+    );
+  return pick(candidates, random);
+}
+
 export function generateOffers(state, random) {
   const stage = state.completed;
   const history = state.recentProjects || [];
@@ -105,26 +146,11 @@ export function generateOffers(state, random) {
   );
   const offers = projectTiers.map((_, tierIndex) => {
     const level = stage + tierIndex * 2;
-    const budget = Math.min(4, Math.max(1, Math.floor(stage / 3) + tierIndex));
-    const available = projectConditions.filter(
-      (c) =>
-        c.minLevel <= level &&
-        c.weight <= budget &&
-        (level === 0 ? c.id === "stable" : c.id !== "stable"),
-    );
-    let conditionSets = available.map((condition) => [condition]);
-    if (stage >= rules.secondConditionAt && tierIndex > 0) {
-      const pairs = [];
-      for (let i = 0; i < available.length; i++)
-        for (let j = i + 1; j < available.length; j++)
-          if (available[i].weight + available[j].weight <= budget)
-            pairs.push([available[i], available[j]]);
-      if (pairs.length) conditionSets = pairs;
-    }
+    const conditionSets = eligibleConditions(stage, tierIndex, level);
     const objectives = projectObjectives.filter(
-      (o) => o.minLevel <= level && (level === 0 ? o.id === "supply" : true),
+      (o) => o.minLevel <= level && (level > 0 || o.id === "supply"),
     );
-    let candidates = [];
+    const candidates = [];
     for (const template of templates.filter(
       (template) => !usedLocations.has(template.id),
     )) {
@@ -141,26 +167,7 @@ export function generateOffers(state, random) {
         }
       }
     }
-    // Prefer never/recently unoffered combinations. When exhausted, retire the oldest first.
-    const freshCandidates = candidates.filter((p) => !recent.has(signature(p)));
-    if (freshCandidates.length) candidates = freshCandidates;
-    else {
-      const oldest = Math.min(
-        ...candidates.map((p) => recent.get(signature(p))),
-      );
-      candidates = candidates.filter(
-        (p) => recent.get(signature(p)) === oldest,
-      );
-    }
-    const varied = candidates.filter(
-      (p) => !usedConditions.has(p.conditionIds.join("+")),
-    );
-    if (varied.length) candidates = varied;
-    if (!candidates.length)
-      throw Error(
-        "Project configuration must provide three eligible locations and valid objectives/conditions",
-      );
-    const choice = pick(candidates, random);
+    const choice = chooseCandidate(candidates, recent, usedConditions, random);
     usedLocations.add(choice.templateId);
     usedConditions.add(choice.conditionIds.join("+"));
     return buildProject(
@@ -176,6 +183,7 @@ export function generateOffers(state, random) {
   );
   return offers;
 }
+
 // Reconstruct trusted display strings and exact numeric requirements from a compact recipe.
 export function validateGenerated(project) {
   const template = projects.find(

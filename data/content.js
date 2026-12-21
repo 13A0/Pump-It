@@ -1,3 +1,4 @@
+export const streakLength = 5;
 export const milestonePercentages = [25, 50, 75];
 
 export const upgrades = [
@@ -288,7 +289,7 @@ export const projects = [
     color: "green",
   },
 ];
-const penalty = (name, production, duration) => ({
+const productionEffect = (name, production, duration) => ({
   name,
   production,
   duration,
@@ -311,15 +312,15 @@ export const events = [
         name: "Temporary workaround",
         description:
           "Keep your water. Production −40% for 30 seconds (scaled by difficulty).",
-        effect: penalty("Temporary pipework", 0.6, 30),
+        effect: productionEffect("Temporary pipework", 0.6, 30),
       },
       {
         name: "Experimental repair",
         description:
           "45% base success: +30% production for 35s. Failure: −60% for 35s. Research improves the odds.",
         risk: 0.45,
-        success: penalty("Tuned system", 1.3, 35),
-        failure: penalty("Failed repair", 0.4, 35),
+        success: productionEffect("Tuned system", 1.3, 35),
+        failure: productionEffect("Failed repair", 0.4, 35),
       },
       {
         name: "Use the repair protocol",
@@ -343,7 +344,7 @@ export const events = [
       {
         name: "Wait out the storm",
         description: "Production −30% for 35s. A cleanup decision follows.",
-        effect: penalty("Sediment in the intake", 0.7, 35),
+        effect: productionEffect("Sediment in the intake", 0.7, 35),
         followup: "cleanup",
       },
     ],
@@ -378,12 +379,12 @@ export const events = [
         name: "Share your reserves",
         description: "Spend 12% of the target. Gain +35% production for 45s.",
         cost: 0.12,
-        effect: penalty("Community partnership", 1.35, 45),
+        effect: productionEffect("Community partnership", 1.35, 45),
       },
       {
         name: "Organize volunteers",
         description: "Production −15% for 20s while your crew organizes.",
-        effect: penalty("Volunteer training", 0.85, 20),
+        effect: productionEffect("Volunteer training", 0.85, 20),
       },
     ],
   },
@@ -417,12 +418,12 @@ export const events = [
         name: "Hire a cleanup crew",
         description: "Spend 6% of the target. Gain +20% production for 30s.",
         cost: 0.06,
-        effect: penalty("Clear waterways", 1.2, 30),
+        effect: productionEffect("Clear waterways", 1.2, 30),
       },
       {
         name: "Clean it ourselves",
         description: "Production −20% for 20s, then normal operation resumes.",
-        effect: penalty("Cleanup shift", 0.8, 20),
+        effect: productionEffect("Cleanup shift", 0.8, 20),
       },
     ],
   },

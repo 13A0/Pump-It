@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { Game } from "../../scripts/engine.js";
+import { villageGame } from "../fixtures.js";
 
 test("storage access failures leave the game playable with an honest save status", async ({
   page,
@@ -27,9 +27,7 @@ test("storage access failures leave the game playable with an honest save status
 test("hiding a tab pauses automation and returning does not award offline water", async ({
   page,
 }) => {
-  const game = new Game();
-  game.state.offers = ["village"];
-  game.start("village");
+  const game = villageGame();
   game.run.levels.solar = 1;
   await page.addInitScript(
     (state) => localStorage.setItem("pump-it-v2", JSON.stringify(state)),

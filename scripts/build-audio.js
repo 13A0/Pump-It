@@ -2,15 +2,19 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 const dir = new URL("../assets/audio/", import.meta.url);
 mkdirSync(dir, { recursive: true });
-const rate = 44100,
-  tau = 2 * Math.PI;
+const sampleRate = 44100;
+const tau = 2 * Math.PI;
 function render(id, duration, peak, compose) {
-  const samples = new Float64Array(Math.ceil(duration * rate));
+  const samples = new Float64Array(Math.ceil(duration * sampleRate));
   let seed = 17;
   function voice(start, length, attack, decay, amp, wave) {
-    const first = Math.round(start * rate);
-    for (let j = 0; j < length * rate && j + first < samples.length; j++) {
-      const t = j / rate;
+    const first = Math.round(start * sampleRate);
+    for (
+      let j = 0;
+      j < length * sampleRate && j + first < samples.length;
+      j++
+    ) {
+      const t = j / sampleRate;
       const envelope =
         Math.min(1, t / attack, (length - t) / 0.012) * Math.exp(-t / decay);
       samples[first + j] += amp * envelope * wave(t);
@@ -48,6 +52,11 @@ function render(id, duration, peak, compose) {
     });
   }
   compose({ bell, slide, spray });
+  writeWav(id, samples, peak);
+}
+
+// Mono, 16-bit PCM with a standard 44-byte WAV header.
+function writeWav(id, samples, peak) {
   const wav = Buffer.alloc(44 + 2 * samples.length);
   wav.write("RIFF");
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -55,8 +64,8 @@ function render(id, duration, peak, compose) {
   wav.writeUInt32LE(16, 16);
   wav.writeUInt16LE(1, 20);
   wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * 2, 28);
   wav.writeUInt16LE(2, 32);
   wav.writeUInt16LE(16, 34);
   wav.write("data", 36);
@@ -67,6 +76,7 @@ function render(id, duration, peak, compose) {
   );
   writeFileSync(new URL(id + ".wav", dir), wav);
 }
+
 render("pump", 0.235, 0.58, ({ slide, spray }) => {
   slide(0, 228, 122, 0.085, 0.78);
   slide(0.004, 645, 394, 0.041, 0.27);

@@ -1,4 +1,4 @@
-import { Game } from "../../scripts/engine.js";
+import { villageGame } from "../fixtures.js";
 import { test, expect } from "@playwright/test";
 // Physical clicks do not wait on a pump that an automatic milestone just disabled.
 async function pumpClick(page) {
@@ -14,6 +14,9 @@ async function start(page) {
   await page.goto("/");
   await choose(page);
   await expect(page.locator("#dialog")).not.toBeVisible();
+  await expect(page.locator("#objective")).toHaveText(
+    "Every drop brings the village to life.",
+  );
 }
 
 test("held global Space prevents scrolling and pumps only on release", async ({
@@ -203,9 +206,7 @@ test("keyboard selection is explicit; held keys cannot repeat rewards", async ({
 test("event decisions apply real effects, restore from saves and restart safely", async ({
   page,
 }) => {
-  const g = new Game();
-  g.state.offers = ["village"];
-  g.start("village");
+  const g = villageGame();
   g.triggerEvent("failure");
   await page.addInitScript((state) => {
     if (!sessionStorage.getItem("seeded")) {
@@ -217,10 +218,11 @@ test("event decisions apply real effects, restore from saves and restart safely"
   await expect(
     page.getByRole("button", { name: /Emergency repair/ }),
   ).toBeDisabled();
-  await choose(page, 1);
-  await expect(page.locator("#effects")).toContainText(
-    "−40%".replace("−", "-"),
+  await expect(page.locator(".choice").first()).toContainText(
+    /Cost: [\d,]+ L · Available:/,
   );
+  await choose(page, 1);
+  await expect(page.locator("#effects")).toContainText("-40%");
   await expect(page.locator("#manual-rate")).toHaveText("6 L / pump");
   await page.reload();
   await expect(page.locator("#effects")).toContainText("Temporary pipework");
@@ -235,9 +237,7 @@ test("event decisions apply real effects, restore from saves and restart safely"
 test("held mouse during automatic milestone cannot activate a choice", async ({
   page,
 }) => {
-  const g = new Game();
-  g.state.offers = ["village"];
-  g.start("village");
+  const g = villageGame();
   g.run.produced = 245;
   g.run.wallet = 245;
   g.run.levels.solar = 1;

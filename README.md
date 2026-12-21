@@ -26,10 +26,13 @@ Open **http://127.0.0.1:5173**. Use HTTP rather than opening index.html directly
 | -------------------------------------- | ----------------------------------------------------------------- |
 | `index.html`                           | Semantic gameplay layout and native dialog                        |
 | `styles/game.css`                      | Responsive interface and feedback                                 |
-| `scripts/main.js`                      | Browser adapter, UI rendering and commands                        |
+| `scripts/main.js`                      | Browser startup, input, game loop and saving                      |
 | `scripts/engine.js`                    | DOM-independent gameplay state transitions                        |
 | `scripts/save.js`                      | Save validation, persistence and migration                        |
 | `scripts/assets.js`                    | Asset loading, animation and audio                                |
+| `scripts/systems/`                     | Production, progression, events and expedition lifecycle          |
+| `ui/game-view.js`                      | Dashboard, equipment prices, effects and journal                  |
+| `ui/screens.js`                        | Expedition selection, decisions, results, skills and help         |
 | `ui/dialog.js`                         | Shared input guard, selection and confirmation                    |
 | `data/content.js`                      | Upgrades, skills, rewards, events and frozen legacy project data  |
 | `data/project-archetypes.js`           | Location and story definitions                                    |
@@ -129,7 +132,7 @@ Add locations without copying mechanical modifiers. Add objective/condition defi
 
 ## Maintenance and performance
 
-The browser controller in `scripts/main.js` handles commands and menus. `ui/game-view.js` owns HUD rendering and caches its DOM references; `ui/format.js` shares number/time formatters. Automatic HUD updates run at 10 Hz, while clicks, purchases and new decisions render immediately. Paused/menu screens skip recurring HUD work. Milestones, effects and journal lists rebuild only when their visible content changes. Input-guard polling runs only while a dialog is waiting to become interactive.
+The browser controller in `scripts/main.js` handles input and advances the simulation. When the game needs a decision, `ui/screens.js` builds the screen and `ui/dialog.js` handles selection and confirmation. `ui/game-view.js` owns HUD rendering and caches its DOM references; `ui/format.js` shares number/time formatters. Automatic HUD updates run at 10 Hz, while clicks, purchases and new decisions render immediately. Paused/menu screens skip recurring HUD work. Milestones, effects and journal lists rebuild only when their visible content changes. Input-guard polling runs only while a dialog is waiting to become interactive.
 
 The simulation remains independent of the HUD refresh rate. It integrates at effect, streak, event, milestone and completion boundaries without fixed-size substeps, so changing frame duration cannot extend a production bonus or generate extra water before a decision. Unchanged successful save payloads skip localStorage writes; failed writes are retried normally. Save validation checks milestone accounting, rejects future tap timestamps and supports new generated locations independently of frozen legacy templates. Asset preloads are deduplicated; replacing an animation clears its previous timer and sprite-sheet positioning. Turning sound off stops all playing cues.
 

@@ -1,3 +1,4 @@
+import { villageGame } from "./fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../scripts/engine.js";
@@ -8,17 +9,11 @@ import {
   projectObjectives,
 } from "../data/project-generation.js";
 import { buildProject } from "../scripts/systems/project-generator.js";
-const setup = () => {
-  const g = new Game(undefined, () => 0.1);
-  g.state.offers = ["village"];
-  g.start("village");
-  return g;
-};
 
 test("automatic milestones and completion stop at the same boundary for every frame size", () => {
   for (const target of [250, 500, 750, 1000]) {
     for (const dt of [1, 0.016, 0.007]) {
-      const g = setup();
+      const g = villageGame();
       g.run.levels.solar = 1;
       g.run.produced = target - 0.1;
       g.run.milestones = [25, 50, 75].filter((n) => n * 10 < target);
@@ -37,14 +32,14 @@ test("automatic milestones and completion stop at the same boundary for every fr
 });
 
 test("future tap timestamps cannot preserve a streak indefinitely after loading", () => {
-  const g = setup();
+  const g = villageGame();
   g.run.lastTap = 100;
   assert.throws(() => validate(g.state), /Invalid tap/);
 });
 
 test("hybrid streak expiration produces the same water across different frame sizes", () => {
-  const a = setup(),
-    b = setup();
+  const a = villageGame(),
+    b = villageGame();
   for (const g of [a, b]) {
     g.state.skills = ["engineer", "salvage", "hybrid"];
     g.run.levels.solar = 1;
@@ -60,7 +55,7 @@ test("hybrid streak expiration produces the same water across different frame si
 });
 
 test("events interrupt exactly at their scheduled time without an extra production step", () => {
-  const g = setup();
+  const g = villageGame();
   g.run.levels.solar = 1;
   g.run.nextEvent = 0.035;
   g.tick(1);
@@ -73,7 +68,7 @@ test("events interrupt exactly at their scheduled time without an extra producti
 });
 
 test("invalid milestone queues and duplicate choices cannot survive save validation", () => {
-  const g = setup();
+  const g = villageGame();
   g.add(800, "manual");
   for (const mutate of [
     (s) => (s.run.levels = []),
@@ -131,11 +126,11 @@ test("unchanged saves avoid storage writes; failed writes are retried", () => {
 
 test("primitive upgrade maps are rejected before purchases can crash", () => {
   for (const levels of [42, true, "not-an-upgrade-map", null]) {
-    const game = setup();
+    const game = villageGame();
     game.run.levels = levels;
     assert.throws(() => validate(game.state), /Invalid upgrades/);
   }
-  const game = setup();
+  const game = villageGame();
   game.run.levels = { handle: 2, solar: 1 };
   assert(validate(game.state));
 });

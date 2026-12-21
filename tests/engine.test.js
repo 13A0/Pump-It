@@ -1,28 +1,26 @@
+import { villageGame } from "./fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, fresh } from "../scripts/engine.js";
 import { validate, load, save, KEY } from "../scripts/save.js";
 import { projects, skills, events } from "../data/content.js";
-const newGame = () => {
-  const g = new Game(fresh(), () => 0.1);
-  g.state.offers = ["village"];
-  g.start("village");
-  return g;
-};
+
 function rewards(g) {
   while (g.run.pending?.type === "milestone")
     g.chooseReward(g.run.pending.choices[0]);
 }
+
 test("wallet spending never subtracts contributed water", () => {
-  const g = newGame();
+  const g = villageGame();
   g.add(200, "manual");
   assert.equal(g.buy("solar"), true);
   assert.equal(g.run.wallet, 70);
   assert.equal(g.run.produced, 200);
   assert.equal(g.rates().auto, 8);
 });
+
 test("large gains queue every milestone once before completion; no duplicate rewards", () => {
-  const g = newGame();
+  const g = villageGame();
   g.add(1000, "manual");
   assert.deepEqual(g.run.milestones, [25, 50, 75]);
   assert.equal(g.state.points, 0);
@@ -37,8 +35,9 @@ test("large gains queue every milestone once before completion; no duplicate rew
   g.check();
   assert.equal(g.state.points, 1);
 });
+
 test("prerequisites, costs, permanent builds and project reset", () => {
-  const g = newGame();
+  const g = villageGame();
   g.state.points = 30;
   assert.equal(g.unlock("critical"), false);
   assert(g.unlock("grip"));
@@ -58,6 +57,7 @@ test("prerequisites, costs, permanent builds and project reset", () => {
   assert.equal(g.rates().tap, 9.375);
   assert(g.state.skills.includes("grip"));
 });
+
 test("all projects enforce conditions and objectives without losing a path forward", () => {
   for (const p of projects) {
     const g = new Game();
@@ -77,8 +77,9 @@ test("all projects enforce conditions and objectives without losing a path forwa
     assert(g.offers().some((p) => p.difficulty === "Easy"));
   }
 });
+
 test("penalties modify rates, expire exactly, and freeze during decisions", () => {
-  const g = newGame();
+  const g = villageGame();
   g.triggerEvent("failure");
   assert(g.chooseEvent(1));
   assert.equal(g.rates().tap, 6);
@@ -92,8 +93,9 @@ test("penalties modify rates, expire exactly, and freeze during decisions", () =
   g.tick(1);
   assert.equal(g.run.elapsed, t);
 });
+
 test("events check affordability and skills, risky outcomes and follow-ups", () => {
-  const g = newGame();
+  const g = villageGame();
   g.triggerEvent("failure");
   assert.equal(g.chooseEvent(0), false);
   assert.equal(g.chooseEvent(3), false);
@@ -109,9 +111,10 @@ test("events check affordability and skills, risky outcomes and follow-ups", () 
   g.tick(0.1);
   assert.equal(g.run.pending.id, "cleanup");
 });
+
 test("every event has a free recoverable choice", () => {
   for (const e of events) {
-    const g = newGame();
+    const g = villageGame();
     g.triggerEvent(e.id);
     const i = e.choices.findIndex((c) => !c.cost && !c.skill);
     assert(i >= 0);
@@ -119,8 +122,9 @@ test("every event has a free recoverable choice", () => {
     assert(g.rates().tap > 0);
   }
 });
+
 test("save/load roundtrip includes pending decisions, run effects and permanent skills", () => {
-  const g = newGame();
+  const g = villageGame();
   g.state.points = 5;
   g.unlock("grip");
   g.triggerEvent("failure");
@@ -135,6 +139,7 @@ test("save/load roundtrip includes pending decisions, run effects and permanent 
   assert.deepEqual(load(storage).state, g.state);
   assert(validate(JSON.parse(data.get(KEY))));
 });
+
 test("malformed saves safely recover; legacy progress migrates", () => {
   for (const raw of [
     "{",
@@ -166,15 +171,16 @@ test("malformed saves safely recover; legacy progress migrates", () => {
     false,
   );
 });
+
 test("combo remains an active play benefit, idle production is frame-independent", () => {
-  const g = newGame();
+  const g = villageGame();
   for (let i = 0; i < 5; i++) g.pump();
   assert.equal(g.run.produced, 55);
   g.tick(1);
   g.tick(0.3);
   assert.equal(g.run.streak, 0);
-  const a = newGame(),
-    b = newGame();
+  const a = villageGame(),
+    b = villageGame();
   a.run.levels.solar = 1;
   b.run.levels.solar = 1;
   a.tick(1);

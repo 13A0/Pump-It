@@ -1,4 +1,4 @@
-import { upgrades, rewards } from "../../data/content.js";
+import { streakLength, upgrades, rewards } from "../../data/content.js";
 
 export function rates(game) {
   const run = game.run;
@@ -33,7 +33,7 @@ export function rates(game) {
     (1 + (permanent.automation || 0)) *
     (1 + base.synergy * (run.levels.solar || 0)) *
     project.auto;
-  if (run.streak >= 5) auto *= 1 + (permanent.hybrid || 0);
+  if (run.streak >= streakLength) auto *= 1 + (permanent.hybrid || 0);
   for (const effect of run.effects) {
     tap *= (effect.production ?? 1) * (effect.manual ?? 1);
     auto *= (effect.production ?? 1) * (effect.auto ?? 1);

@@ -1,6 +1,8 @@
+import { generationRules } from "../data/project-generation.js";
 import { validateGenerated } from "./systems/project-generator.js";
 import { fresh } from "./engine.js";
 import {
+  streakLength,
   skills,
   projects,
   upgrades,
@@ -8,9 +10,35 @@ import {
   events,
   milestonePercentages,
 } from "../data/content.js";
+
 export const KEY = "pump-it-v2";
 const nonnegative = (n) => Number.isFinite(n) && n >= 0 && n <= 1e12;
 const isCounterInteger = (n) => nonnegative(n) && Number.isSafeInteger(n);
+
+function hasUniqueItems(items) {
+  return Array.isArray(items) && new Set(items).size === items.length;
+}
+
+function validSkills(ids) {
+  if (!hasUniqueItems(ids)) return false;
+  return ids.every((id) => {
+    const skill = skills.find((skill) => skill.id === id);
+    return skill && skill.requires.every((required) => ids.includes(required));
+  });
+}
+
+function validateOffers(offers) {
+  if (!Array.isArray(offers) || offers.length > 3)
+    throw Error("Invalid project list");
+  const ids = offers.map((offer) => {
+    if (typeof offer !== "string") return validateGenerated(offer).id;
+    if (!projects.some((project) => project.id === offer))
+      throw Error("Unknown legacy project");
+    return offer;
+  });
+  if (!hasUniqueItems(ids)) throw Error("Duplicate offers");
+}
+
 export function validate(state) {
   if (
     !state ||
@@ -18,32 +46,15 @@ export function validate(state) {
     !isCounterInteger(state.points) ||
     !isCounterInteger(state.completed) ||
     !isCounterInteger(state.legacy) ||
-    !Array.isArray(state.skills) ||
-    new Set(state.skills).size !== state.skills.length ||
-    !state.skills.every((id) =>
-      skills.some(
-        (k) => k.id === id && k.requires.every((r) => state.skills.includes(r)),
-      ),
-    )
+    !validSkills(state.skills)
   )
     throw Error("Invalid progression");
-  if (
-    !Array.isArray(state.offers) ||
-    state.offers.length > 3 ||
-    new Set(state.offers.map((p) => (typeof p === "string" ? p : p?.id)))
-      .size !== state.offers.length ||
-    !state.offers.every((p) =>
-      typeof p === "string"
-        ? projects.some((t) => t.id === p)
-        : !!validateGenerated(p),
-    ) ||
-    !Array.isArray(state.history)
-  )
-    throw Error("Invalid project list");
+  validateOffers(state.offers);
+  if (!Array.isArray(state.history)) throw Error("Invalid project history");
   state.recentProjects ??= [];
   if (
     !Array.isArray(state.recentProjects) ||
-    state.recentProjects.length > 18 ||
+    state.recentProjects.length > generationRules.recentLimit ||
     !state.recentProjects.every(
       (signature) => typeof signature === "string" && signature.length < 200,
     )
@@ -53,7 +64,8 @@ export function validate(state) {
 
   return state;
 }
-function validateRun(run) {
+
+function validateProject(run) {
   if (run.projectSnapshot) {
     if (run.projectSnapshot.templateId) validateGenerated(run.projectSnapshot);
     else if (
@@ -71,24 +83,28 @@ function validateRun(run) {
     !["running", "paused", "complete"].includes(run.mode)
   )
     throw Error("Invalid project");
+}
+
+function validateCounters(run) {
   for (const key of [
     "wallet",
     "produced",
     "elapsed",
-    "pumps",
     "manualWater",
     "autoWater",
-    "eventCount",
     "nextEvent",
-    "reward",
-    "streak",
   ])
     if (!nonnegative(run[key])) throw Error("Invalid run counter");
   for (const key of ["pumps", "eventCount", "reward", "streak"])
     if (!isCounterInteger(run[key])) throw Error("Invalid integer counter");
-  if (run.streak > 5) throw Error("Invalid streak");
+  if (run.streak > streakLength) throw Error("Invalid streak");
   if (!Number.isFinite(run.lastTap) || run.lastTap > run.elapsed)
     throw Error("Invalid tap");
+}
+
+function validateRun(run) {
+  validateProject(run);
+  validateCounters(run);
   if (
     !run.levels ||
     typeof run.levels !== "object" ||
@@ -103,18 +119,16 @@ function validateRun(run) {
     throw Error("Invalid upgrades");
   if (
     !Array.isArray(run.bonuses) ||
-    run.bonuses.length > 3 ||
+    run.bonuses.length > milestonePercentages.length ||
     !run.bonuses.every((id) => rewards.some((b) => b.id === id))
   )
     throw Error("Invalid rewards");
   if (
-    !Array.isArray(run.milestones) ||
-    new Set(run.milestones).size !== run.milestones.length ||
+    !hasUniqueItems(run.milestones) ||
     !run.milestones.every((percent) =>
       milestonePercentages.includes(percent),
     ) ||
-    !Array.isArray(run.queue) ||
-    new Set(run.queue).size !== run.queue.length ||
+    !hasUniqueItems(run.queue) ||
     !run.queue.every((n) => run.milestones.includes(n))
   )
     throw Error("Invalid milestones");
@@ -157,9 +171,8 @@ function validatePending(run) {
   if (pending.type === "milestone") {
     if (
       !run.milestones.includes(pending.percent) ||
-      !Array.isArray(pending.choices) ||
+      !hasUniqueItems(pending.choices) ||
       pending.choices.length !== 3 ||
-      new Set(pending.choices).size !== pending.choices.length ||
       run.queue.includes(pending.percent) ||
       !pending.choices.every((id) => rewards.some((b) => b.id === id))
     )
@@ -198,13 +211,9 @@ export function load(storage) {
     };
   }
 }
+
 export function save(storage, state) {
-  try {
-    storage.setItem(KEY, JSON.stringify(state));
-    return true;
-  } catch {
-    return false;
-  }
+  return createSaveWriter(storage)(state);
 }
 
 // Cache only successful writes; storage failures remain retryable.

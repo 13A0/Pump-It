@@ -1,9 +1,51 @@
-import { upgrades, milestonePercentages } from "../data/content.js";
+import {
+  streakLength,
+  upgrades,
+  milestonePercentages,
+} from "../data/content.js";
 import { fmt, decimal, time } from "./format.js";
 const setText = (element, value) => {
   const text = String(value);
   if (element.textContent !== text) element.textContent = text;
 };
+
+function objectiveText(run, project, equipmentLevels) {
+  const objectives = [];
+  if (project.minPumps)
+    objectives.push(
+      `${Math.min(run.pumps, project.minPumps)} / ${project.minPumps} manual pumps`,
+    );
+  if (project.minUpgrades)
+    objectives.push(
+      `${Math.min(
+        equipmentLevels,
+        project.minUpgrades,
+      )} / ${project.minUpgrades} equipment levels`,
+    );
+  return objectives.length
+    ? `Field objectives: ${objectives.join(" · ")}`
+    : "Every drop brings the village to life.";
+}
+
+function effectLabel(effect) {
+  const span = document.createElement("span");
+  span.className = "effect";
+  const mods = [
+    ["production", "production"],
+    ["manual", "manual"],
+    ["auto", "automation"],
+    ["cost", "equipment cost"],
+  ]
+    .filter(([key]) => effect[key] !== undefined)
+    .map(([key, label]) => {
+      const change = Math.round((effect[key] - 1) * 100);
+      return `${change > 0 ? "+" : ""}${change}% ${label}`;
+    })
+    .join(", ");
+  span.textContent = `${effect.name}: ${mods} · ${Math.ceil(effect.left)}s`;
+  return span;
+}
+
 export function createGameView(game, dialog) {
   const elements = new Map();
   const $ = (id) => {
@@ -54,24 +96,7 @@ export function createGameView(game, dialog) {
     $("progress-fill").style.width = `${percent}%`;
     progress.setAttribute("aria-valuenow", Math.floor(percent));
     setText($("percent"), `${Math.floor(percent)}%`);
-    const objectives = [];
-    if (project.minPumps)
-      objectives.push(
-        `${Math.min(run.pumps, project.minPumps)} / ${project.minPumps} manual pumps`,
-      );
-    if (project.minUpgrades)
-      objectives.push(
-        `${Math.min(
-          game.equipmentLevels,
-          project.minUpgrades,
-        )} / ${project.minUpgrades} equipment levels`,
-      );
-    setText(
-      $("objective"),
-      objectives.length
-        ? `Field objectives: ${objectives.join(" · ")}`
-        : "Every drop brings the village to life.",
-    );
+    setText($("objective"), objectiveText(run, project, game.equipmentLevels));
     setText($("conditions"), project.condition);
     setText($("manual-rate"), `${decimal(rates.tap)} L / pump`);
     setText($("auto-rate"), `${decimal(rates.auto)} L / sec`);
@@ -89,11 +114,11 @@ export function createGameView(game, dialog) {
     );
     setText(
       $("streak"),
-      run.streak >= 5
+      run.streak >= streakLength
         ? `IN THE FLOW · ×${decimal(game.comboMultiplier)}`
-        : `FIND YOUR FLOW · ${run.streak} / 5`,
+        : `FIND YOUR FLOW · ${run.streak} / ${streakLength}`,
     );
-    $("streak").classList.toggle("active", run.streak >= 5);
+    $("streak").classList.toggle("active", run.streak >= streakLength);
     setText(
       $("pause"),
       run.mode === "complete"
@@ -116,10 +141,10 @@ export function createGameView(game, dialog) {
     if (previous.milestones !== milestonesKey) {
       previous.milestones = milestonesKey;
       $("milestones").innerHTML = milestonePercentages
-        .map(
-          (percent) =>
-            `<span class="mile ${run.milestones.includes(percent) ? "done" : ""}">${run.milestones.includes(percent) ? "✓ " : ""}${percent}%</span>`,
-        )
+        .map((percent) => {
+          const done = run.milestones.includes(percent);
+          return `<span class="mile ${done ? "done" : ""}">${done ? "✓ " : ""}${percent}%</span>`;
+        })
         .join("");
     }
     const effectsKey = JSON.stringify(
@@ -130,26 +155,7 @@ export function createGameView(game, dialog) {
     );
     if (previous.effects !== effectsKey) {
       previous.effects = effectsKey;
-      $("effects").replaceChildren(
-        ...run.effects.map((effect) => {
-          const span = document.createElement("span");
-          span.className = "effect";
-          const mods = [
-            ["production", "production"],
-            ["manual", "manual"],
-            ["auto", "automation"],
-            ["cost", "equipment cost"],
-          ]
-            .filter(([key]) => effect[key] !== undefined)
-            .map(([key, label]) => {
-              const change = Math.round((effect[key] - 1) * 100);
-              return `${change > 0 ? "+" : ""}${change}% ${label}`;
-            })
-            .join(", ");
-          span.textContent = `${effect.name}: ${mods} · ${Math.ceil(effect.left)}s`;
-          return span;
-        }),
-      );
+      $("effects").replaceChildren(...run.effects.map(effectLabel));
     }
     const journalKey = JSON.stringify(run.log.slice(0, 3));
     if (previous.journal !== journalKey) {

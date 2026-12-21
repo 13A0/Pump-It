@@ -2,9 +2,8 @@ import { skills, rewards, milestonePercentages } from "../../data/content.js";
 
 export function permanent(game) {
   const result = {};
-  for (const skill of skills.filter((skill) =>
-    game.state.skills.includes(skill.id),
-  )) {
+  for (const skill of skills) {
+    if (!game.state.skills.includes(skill.id)) continue;
     for (const [key, value] of Object.entries(skill.effect))
       result[key] = (result[key] || 0) + value;
   }
@@ -25,6 +24,16 @@ export function unlock(game, id) {
   return true;
 }
 
+function rewardChoices(random) {
+  const ids = rewards.map((reward) => reward.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+
+  return ids.slice(0, 3);
+}
+
 export function check(game) {
   const run = game.run;
   for (const percent of milestonePercentages) {
@@ -38,12 +47,11 @@ export function check(game) {
   }
   if (!run.pending && run.queue.length) {
     const percent = run.queue.shift();
-    const ids = rewards.map((reward) => reward.id);
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(game.random() * (i + 1));
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-    }
-    run.pending = { type: "milestone", percent, choices: ids.slice(0, 3) };
+    run.pending = {
+      type: "milestone",
+      percent,
+      choices: rewardChoices(game.random),
+    };
   }
   if (!run.pending && run.produced >= game.project.goal && game.objectiveMet())
     game.complete();

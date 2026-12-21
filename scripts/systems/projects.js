@@ -15,6 +15,18 @@ export function start(game, id) {
   if (game.run && game.run.mode !== "complete") return false;
   const project = game.offers().find((project) => project.id === id);
   if (!project) return false;
+  startRun(game, project);
+  return true;
+}
+
+export function restart(game) {
+  if (!game.run || game.run.mode === "complete" || game.run.pending)
+    return false;
+  startRun(game, game.project);
+  return true;
+}
+
+function startRun(game, project) {
   game.state.run = {
     project: project.templateId || project.id,
     projectSnapshot: structuredClone(project),
@@ -40,7 +52,6 @@ export function start(game, id) {
     reward: 0,
   };
   game.state.offers = [];
-  return true;
 }
 
 export function objectiveMet(game) {
