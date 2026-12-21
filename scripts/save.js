@@ -1,5 +1,6 @@
 import { generationRules } from "../data/project-generation.js";
 import { validateGenerated } from "./systems/project-generator.js";
+import { objectiveMet } from "./systems/projects.js";
 import { fresh } from "./engine.js";
 import {
   streakLength,
@@ -17,6 +18,14 @@ const isCounterInteger = (n) => nonnegative(n) && Number.isSafeInteger(n);
 
 function hasUniqueItems(items) {
   return Array.isArray(items) && new Set(items).size === items.length;
+}
+
+function sameItems(items, expected) {
+  return (
+    Array.isArray(items) &&
+    items.length === expected.length &&
+    items.every((item, index) => item === expected[index])
+  );
 }
 
 function validSkills(ids) {
@@ -60,29 +69,26 @@ export function validate(state) {
     )
   )
     throw Error("Invalid generation history");
-  if (state.run) validateRun(state.run);
+  if (state.run !== null) validateRun(state.run);
 
   return state;
 }
 
 function validateProject(run) {
-  if (run.projectSnapshot) {
-    if (run.projectSnapshot.templateId) validateGenerated(run.projectSnapshot);
-    else if (
-      JSON.stringify(run.projectSnapshot) !==
-      JSON.stringify(projects.find((p) => p.id === run.project))
-    )
-      throw Error("Invalid legacy project");
-    if (
-      (run.projectSnapshot.templateId || run.projectSnapshot.id) !== run.project
-    )
-      throw Error("Mismatched project");
-  }
-  if (
-    (!run.projectSnapshot && !projects.some((p) => p.id === run.project)) ||
-    !["running", "paused", "complete"].includes(run.mode)
-  )
+  if (!run || !["running", "paused", "complete"].includes(run.mode))
     throw Error("Invalid project");
+  const snapshot = run.projectSnapshot;
+  if (snapshot?.templateId) {
+    if (snapshot.templateId !== run.project) throw Error("Mismatched project");
+    return validateGenerated(snapshot);
+  }
+  const legacy = projects.find((project) => project.id === run.project);
+  if (
+    !legacy ||
+    (snapshot != null && JSON.stringify(snapshot) !== JSON.stringify(legacy))
+  )
+    throw Error("Invalid legacy project");
+  return legacy;
 }
 
 function validateCounters(run) {
@@ -103,7 +109,7 @@ function validateCounters(run) {
 }
 
 function validateRun(run) {
-  validateProject(run);
+  const project = validateProject(run);
   validateCounters(run);
   if (
     !run.levels ||
@@ -123,15 +129,7 @@ function validateRun(run) {
     !run.bonuses.every((id) => rewards.some((b) => b.id === id))
   )
     throw Error("Invalid rewards");
-  if (
-    !hasUniqueItems(run.milestones) ||
-    !run.milestones.every((percent) =>
-      milestonePercentages.includes(percent),
-    ) ||
-    !hasUniqueItems(run.queue) ||
-    !run.queue.every((n) => run.milestones.includes(n))
-  )
-    throw Error("Invalid milestones");
+  validateMilestones(run, project.goal);
   if (
     !Array.isArray(run.effects) ||
     run.effects.length > 30 ||
@@ -155,14 +153,31 @@ function validateRun(run) {
   )
     throw Error("Invalid event history");
   validatePending(run);
-  const pendingMilestone = run.pending?.type === "milestone" ? 1 : 0;
   if (
-    run.bonuses.length + run.queue.length + pendingMilestone !==
-    run.milestones.length
+    run.mode === "complete" &&
+    (run.pending?.type !== "complete" ||
+      run.produced < project.goal ||
+      !objectiveMet(run, project))
+  )
+    throw Error("Invalid completion summary");
+}
+
+function validateMilestones(run, goal) {
+  const reached = milestonePercentages.filter(
+    (percent) => run.produced >= (goal * percent) / 100,
+  );
+  if (!sameItems(run.milestones, reached)) throw Error("Invalid milestones");
+
+  // Each reached milestone is either claimed, on screen, or waiting in order.
+  const unclaimed = reached.slice(run.bonuses.length);
+  const choosing = run.pending?.type === "milestone";
+  if (
+    run.bonuses.length > reached.length ||
+    choosing !== unclaimed.length > 0 ||
+    (choosing && run.pending.percent !== unclaimed[0]) ||
+    !sameItems(run.queue, unclaimed.slice(1))
   )
     throw Error("Inconsistent milestone rewards");
-  if (run.mode === "complete" && run.pending?.type !== "complete")
-    throw Error("Missing completion summary");
 }
 
 function validatePending(run) {
@@ -170,10 +185,8 @@ function validatePending(run) {
   const pending = run.pending;
   if (pending.type === "milestone") {
     if (
-      !run.milestones.includes(pending.percent) ||
       !hasUniqueItems(pending.choices) ||
       pending.choices.length !== 3 ||
-      run.queue.includes(pending.percent) ||
       !pending.choices.every((id) => rewards.some((b) => b.id === id))
     )
       throw Error("Invalid choice");

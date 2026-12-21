@@ -111,12 +111,13 @@ The dialog moves focus from the pump, blocks gameplay, and waits once on opening
 ```sh
 npm install
 npm test
-npx playwright test
+npm run test:browser
+npm run format:check
 ```
 
 Browser tests use installed Microsoft Edge. On other systems change `channel` in `playwright.config.js`, or remove it and run `npx playwright install chromium`. Playwright and Prettier are development-only dependencies. Screenshots go to ignored `test-results/`.
 
-Coverage includes resource accounting, milestone queues, duplicate prevention, permanent prerequisites, project conditions/objectives, reset behavior, event costs/outcomes/expiry/follow-ups, corrupted saves and migration, streaks, desktop completion, touch layouts, rapid clicks and keyboard controls. Balance is ready for further human playtesting; final art, music and device-specific tuning remain customizable.
+The Node tests cover production timing, streaks, skill prerequisites, event choices and follow-ups, objectives, rewards, restarts, generated targets, and save recovery. The browser tests cover keyboard input, held keys, touch controls, paused reloads, automatic milestone recovery, and completing an expedition.
 
 ## Progressive project generation
 
@@ -136,6 +137,4 @@ The browser controller in `scripts/main.js` handles input and advances the simul
 
 The simulation remains independent of the HUD refresh rate. It integrates at effect, streak, event, milestone and completion boundaries without fixed-size substeps, so changing frame duration cannot extend a production bonus or generate extra water before a decision. Unchanged successful save payloads skip localStorage writes; failed writes are retried normally. Save validation checks milestone accounting, rejects future tap timestamps and supports new generated locations independently of frozen legacy templates. Asset preloads are deduplicated; replacing an animation clears its previous timer and sprite-sheet positioning. Turning sound off stops all playing cues.
 
-Project generation filters compact recipes, then builds only the three chosen display objects. The candidate ordering and random selection behavior are preserved. A local 200-set benchmark improved from approximately 1.94 seconds to 0.14 seconds; this is a machine-specific measurement, not a browser-wide performance guarantee.
-
-Run `npm test`, `npm run test:browser`, and `npm run format:check` when changing gameplay or rendering. Regression coverage includes timing boundaries, corrupted milestone queues, save-write retries, new-location persistence, and stable paused HUD nodes in addition to the existing progression/input tests.
+Project generation filters compact recipes, then builds only the three chosen display objects. Set `growthPercent` in `data/project-generation.js` as a whole percentage. New targets use integer arithmetic to avoid adding 25 L at exact rounding boundaries. Existing v2 offers and active projects keep their original targets.

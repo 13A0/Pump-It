@@ -36,6 +36,7 @@ function rewardChoices(random) {
 
 export function check(game) {
   const run = game.run;
+  if (!run || run.pending || run.mode === "complete") return;
   for (const percent of milestonePercentages) {
     if (
       run.produced >= (game.project.goal * percent) / 100 &&
@@ -45,16 +46,14 @@ export function check(game) {
       run.queue.push(percent);
     }
   }
-  if (!run.pending && run.queue.length) {
+  if (run.queue.length) {
     const percent = run.queue.shift();
     run.pending = {
       type: "milestone",
       percent,
       choices: rewardChoices(game.random),
     };
-  }
-  if (!run.pending && run.produced >= game.project.goal && game.objectiveMet())
-    game.complete();
+  } else game.complete();
 }
 
 export function chooseReward(game, id) {

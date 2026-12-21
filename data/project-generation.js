@@ -85,7 +85,7 @@ export const projectConditions = [
   },
 ];
 export const generationRules = {
-  growthPerCompletion: 0.14,
+  growthPercent: 14,
   secondConditionAt: 6,
   recentLimit: 18,
 };

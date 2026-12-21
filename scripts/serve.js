@@ -2,6 +2,14 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 const root = process.cwd();
+const publicFolders = new Set([
+  "assets",
+  "img",
+  "data",
+  "scripts",
+  "styles",
+  "ui",
+]);
 
 const contentTypes = {
   ".html": "text/html",
@@ -9,7 +17,11 @@ const contentTypes = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
   ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
   ".ttf": "font/ttf",
 };
 
@@ -19,12 +31,14 @@ async function serve(req, res) {
       root,
       "." + decodeURIComponent(new URL(req.url, "http://localhost").pathname),
     );
-    if (!file.startsWith(root + path.sep) && file !== root) throw Error();
     const target = file === root ? path.join(root, "index.html") : file;
-    res.setHeader(
-      "Content-Type",
-      contentTypes[path.extname(target)] || "application/octet-stream",
-    );
+    const relative = path.relative(root, target);
+    const folder = relative.split(path.sep)[0];
+    const type = contentTypes[path.extname(target).toLowerCase()];
+    if (!type || (relative !== "index.html" && !publicFolders.has(folder))) {
+      throw Error("Unknown game file");
+    }
+    res.setHeader("Content-Type", type);
     res.end(await readFile(target));
   } catch {
     res.writeHead(404);

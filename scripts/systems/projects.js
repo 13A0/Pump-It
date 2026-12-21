@@ -54,16 +54,31 @@ function startRun(game, project) {
   game.state.offers = [];
 }
 
-export function objectiveMet(game) {
+export function equipmentLevels(run) {
+  return Object.values(run?.levels ?? {}).reduce(
+    (total, level) => total + level,
+    0,
+  );
+}
+
+export function objectiveMet(run, project) {
   return (
-    game.run.pumps >= (game.project.minPumps || 0) &&
-    game.equipmentLevels >= (game.project.minUpgrades || 0)
+    run.pumps >= (project.minPumps || 0) &&
+    equipmentLevels(run) >= (project.minUpgrades || 0)
   );
 }
 
 export function complete(game) {
   const run = game.run;
-  if (run.mode === "complete") return;
+  if (
+    !run ||
+    run.mode === "complete" ||
+    run.pending ||
+    run.queue.length ||
+    run.produced < game.project.goal ||
+    !game.objectiveMet()
+  )
+    return false;
   run.mode = "complete";
   run.reward = game.project.kp + (game.permanent().kp || 0);
   game.state.points += run.reward;
@@ -79,4 +94,5 @@ export function complete(game) {
   game.state.history = game.state.history.slice(0, 30);
   run.pending = { type: "complete" };
   run.effects = [];
+  return true;
 }

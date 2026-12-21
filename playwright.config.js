@@ -4,7 +4,7 @@ export default defineConfig({
   timeout: 30000,
   use: { baseURL: "http://127.0.0.1:5173", headless: true, channel: "msedge" },
   webServer: {
-    command: "npm start",
+    command: "node scripts/serve.js",
     url: "http://127.0.0.1:5173",
     reuseExistingServer: true,
   },

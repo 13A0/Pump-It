@@ -101,7 +101,6 @@ export function createScreens({
       dialog.button("Explore permanent skills", () => showSkills("complete")),
       dialog.button("Choose next expedition →", showProjects),
     );
-    persist();
   }
 
   function showProjects() {
@@ -233,7 +232,7 @@ export function createScreens({
       `<p class="eyebrow">YOUR FIELD GUIDE</p>
       <h2>Make every drop count.</h2>
       <ol class="guide">
-        <li>Pump water by clicking the yellow button or pressing <b>Space</b>. Five pumps within 1.2 seconds build a ×1.5 streak.</li>
+        <li>Pump water by clicking the yellow button or pressing <b>Space</b>. Pump five times with less than 1.2 seconds between pumps to build a ×1.5 streak.</li>
         <li><b>Available water</b> buys equipment. <b>Contributed water</b> only increases. Equipment is temporary; experiment with combinations.</li>
         <li>At 25%, 50% and 75%, select a free upgrade, then confirm it. All decisions pause production and timers.</li>
         <li>Events change production or equipment costs. Read the trade-offs. Negative effects expire during active play; there is no game-over.</li>

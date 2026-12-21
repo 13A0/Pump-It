@@ -97,7 +97,9 @@ function dismiss() {
 function sync(force = true) {
   const pending = game.run?.pending;
   if (pending && !dialog.element.open) {
+    pumpKey = null;
     screens.showDecision(pending);
+    persist();
     force = true;
   }
   const now = performance.now();
@@ -127,7 +129,6 @@ function pump() {
   setTimeout(() => floatingText.remove(), 1000);
   audio.play("pump");
   sync();
-  if (game.run.pending) persist();
 }
 
 function togglePause() {
@@ -142,10 +143,10 @@ function togglePause() {
   render();
 }
 
-// Activate on release, never key repeat. The native button remains accessible with Enter/Space.
+// Leave native button activation intact, but ignore held keys.
 $("pump").onclick = pump;
 $("pump").addEventListener("keydown", (e) => {
-  if (["Space", "Enter"].includes(e.code) && e.repeat) e.preventDefault();
+  if ([" ", "Enter"].includes(e.key) && e.repeat) e.preventDefault();
 });
 $("pause").onclick = togglePause;
 $("restart").onclick = screens.showRestart;

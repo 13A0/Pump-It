@@ -10,6 +10,13 @@ const pick = (items, random) =>
     Math.min(items.length - 1, Math.max(0, Math.floor(random() * items.length)))
   ];
 const round = (n) => Math.round(n * 100) / 100;
+
+function waterGoal(base, stage) {
+  // Calculate in hundredths of a liter so exact 25 L steps stay exact.
+  const hundredths = base * (100 + rules.growthPercent * stage);
+  return Math.ceil(hundredths / 2500) * 25;
+}
+
 export const signature = (project) =>
   `${project.templateId}|${project.objectiveId}|${project.conditionIds.join("+")}`;
 export function buildProject(
@@ -18,12 +25,13 @@ export function buildProject(
   stage,
   objective,
   conditions,
+  goal = waterGoal(projectTiers[tierIndex].goal, stage),
 ) {
   const sortedConditions = [...conditions].sort((a, b) =>
     a.id.localeCompare(b.id),
   );
   const tier = projectTiers[tierIndex];
-  const ids = sortedConditions.map((condition) => condition.id).sort();
+  const ids = sortedConditions.map((condition) => condition.id);
   const modifiers = { manual: 1, auto: 1, cost: 1, eventEvery: 1, severity: 1 };
   for (const condition of sortedConditions) {
     for (const [key, value] of Object.entries(condition.effect)) {
@@ -36,11 +44,9 @@ export function buildProject(
   const minUpgrades = ["equipment", "both"].includes(objective.kind)
     ? Math.min(12, 2 + tierIndex + Math.floor(stage / 4))
     : 0;
-  const goal =
-    Math.ceil((tier.goal * (1 + rules.growthPerCompletion * stage)) / 25) * 25;
-  const manual = round(Math.max(0.7, modifiers.manual)),
-    auto = round(Math.max(0.65, modifiers.auto)),
-    cost = round(Math.min(1.35, modifiers.cost));
+  const manual = round(Math.max(0.7, modifiers.manual));
+  const auto = round(Math.max(0.65, modifiers.auto));
+  const cost = round(Math.min(1.35, modifiers.cost));
   const eventEvery = round(
     Math.max(
       tierIndex === 0 ? 32 : 20,
@@ -198,7 +204,8 @@ export function validateGenerated(project) {
     !Number.isSafeInteger(project.stage) ||
     project.stage < 0 ||
     project.stage > 1e8 ||
-    ![0, 1, 2].includes(project.tierIndex) ||
+    !Number.isInteger(project.tierIndex) ||
+    !projectTiers[project.tierIndex] ||
     !Array.isArray(project.conditionIds) ||
     project.conditionIds.length < 1 ||
     project.conditionIds.length > 2 ||
@@ -209,12 +216,18 @@ export function validateGenerated(project) {
     projectConditions.find((c) => c.id === id),
   );
   if (conditions.some((c) => !c)) throw Error("Unknown project condition");
+  const base = projectTiers[project.tierIndex].goal;
+  // Early v2 saves sometimes rounded an exact 25 L step up by another 25 L.
+  const oldGoal =
+    Math.ceil((base * (1 + (rules.growthPercent / 100) * project.stage)) / 25) *
+    25;
   const expected = buildProject(
     template,
     project.tierIndex,
     project.stage,
     objective,
     conditions,
+    project.goal === oldGoal ? oldGoal : undefined,
   );
   if (
     Object.keys(expected).some(

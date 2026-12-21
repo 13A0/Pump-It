@@ -32,7 +32,7 @@ export class Dialog {
     document.addEventListener(
       "keydown",
       (e) => {
-        if (["Space", "Enter"].includes(e.code)) {
+        if ([" ", "Enter"].includes(e.key)) {
           const button = e.target.closest("button");
           if (!e.repeat && button && this.ready())
             this.gestures.set(button, this.version);
@@ -88,9 +88,11 @@ export class Dialog {
           (button) => (button.disabled = button.dataset.unavailable === "true"),
         );
       const hint = this.body.querySelector(".input-hint");
-      if (hint)
+      if (hint && this.body.querySelector(".choices"))
         hint.textContent =
           "Choose an option, then confirm. Your project is paused.";
+      else if (hint)
+        hint.textContent = "Select an available skill to review its cost.";
     }
   }
 
@@ -113,11 +115,12 @@ export class Dialog {
     this.body.innerHTML = html;
     this.disarm();
     if (!this.element.open) this.element.showModal();
+    this.element.scrollTop = 0;
     this.startGuardTimer();
     const heading = this.body.querySelector("h2");
     if (heading) {
       heading.tabIndex = -1;
-      heading.focus();
+      heading.focus({ preventScroll: true });
     }
   }
   close() {

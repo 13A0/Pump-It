@@ -24,7 +24,8 @@ function nextWaterTarget(game) {
 
   if (milestone) {
     return (game.project.goal * milestone) / 100;
-  } else if (game.objectiveMet() && run.produced < game.project.goal) {
+  }
+  if (run.produced < game.project.goal && game.objectiveMet()) {
     return game.project.goal;
   }
 
@@ -103,10 +104,7 @@ export class Game {
   }
 
   get equipmentLevels() {
-    return Object.values(this.run?.levels ?? {}).reduce(
-      (total, level) => total + level,
-      0,
-    );
+    return projects.equipmentLevels(this.run);
   }
 
   get comboMultiplier() {
@@ -119,7 +117,7 @@ export class Game {
     if (this.blocked) return null;
     const run = this.run;
     run.streak =
-      run.elapsed - run.lastTap <= STREAK_SECONDS
+      run.elapsed - run.lastTap < STREAK_SECONDS - EPSILON
         ? Math.min(streakLength, run.streak + 1)
         : 1;
     run.lastTap = run.elapsed;
@@ -144,7 +142,7 @@ export class Game {
   }
 
   objectiveMet() {
-    return projects.objectiveMet(this);
+    return !!this.run && projects.objectiveMet(this.run, this.project);
   }
 
   chooseReward(id) {
