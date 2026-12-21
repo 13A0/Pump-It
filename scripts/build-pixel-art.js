@@ -1,164 +1,360 @@
-// Original, grid-aligned artwork. Run with node scripts/build-pixel-art.js.
+// Original grid artwork. Run with node scripts/build-pixel-art.js.
 import { mkdirSync, writeFileSync } from "node:fs";
 const dir = new URL("../assets/pixel/", import.meta.url);
 mkdirSync(dir, { recursive: true });
-const rect = (x, y, w, h, c) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
-const path = (d, c) => `<path d="${d}" fill="${c}"/>`;
+const ink = "193649";
+const r = (x, y, w, h, c = ink) =>
+  `<path fill="#${c}" d="M${x} ${y}h${w}v${h}h-${w}Z"/>`;
+const p = (d, c = ink) => `<path fill="#${c}" d="${d}"/>`;
+const at = (x, y, s, body) =>
+  `<g transform="translate(${x} ${y}) scale(${s})">${body}</g>`;
 function save(name, w, h, body) {
   writeFileSync(
-    new URL(`${name}.svg`, dir),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">${body}</svg>`,
+    new URL(name + ".svg", dir),
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${name === "landscape" ? 'preserveAspectRatio="none"' : ""} shape-rendering="crispEdges">${body}</svg>`,
   );
 }
-function tree(x, y, s = 1) {
-  return `<g transform="translate(${x} ${y}) scale(${s})">${rect(14, 27, 5, 19, "#5b4937")}${path("M12 0h9v6h6v7h5v15h-5v7H5v-7H0V14h5V7h7Z", "#284f48")}${path("M12 2h8v6h6v7h-5v5H6v-7h5Z", "#497c57")}${rect(8, 22, 6, 3, "#68965a")}${rect(17, 30, 3, 13, "#887050")}</g>`;
+// Fixed seed keeps the meadow identical on every build.
+let seed = 47;
+const rand = (n) => {
+  seed = (seed * 16807) % 2147483647;
+  return Math.floor((seed * n) / 2147483647);
+};
+let scene = `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#65c6e7"/><stop offset="1" stop-color="#ffefbc"/></linearGradient></defs><rect width="320" height="100" fill="url(#sky)"/>`;
+function oval(x, y, w, h, color) {
+  let art = "";
+  for (let j = -h; j <= h; j += 2) {
+    const dx = Math.round(w * Math.sqrt(1 - (j / (h + 1)) ** 2));
+    art += r(x - dx, y + j, 2 * dx, 2, color);
+  }
+  return art;
 }
-let scene = rect(0, 0, 320, 200, "#9cd0cf");
-scene +=
-  rect(0, 54, 320, 26, "#b4d9cb") +
-  rect(264, 18, 17, 17, "#fff0b0") +
-  rect(260, 22, 25, 9, "#fff0b0");
+scene += oval(226, 31, 17, 16, "ffefae") + oval(226, 31, 14, 14, "fffcdb");
+for (const [x, y, s] of [
+  [-9, 31, 1],
+  [62, 21, 0.85],
+  [174, 29, 0.55],
+  [231, 42, 1.1],
+  [104, 41, 0.45],
+]) {
+  scene += at(
+    x,
+    y,
+    s,
+    p("M0 0h7v-4h8v-5h6v-5h13v4h5v6h10v4h9v4H0Z", "fffbe2") +
+      r(6, 2, 45, 2, "d5ede2") +
+      r(54, 2, 12, 2, "fffbe2") +
+      r(2, 7, 19, 1, "fffbe2"),
+  );
+}
 for (const [x, y] of [
-  [15, 22],
-  [93, 11],
-  [204, 34],
+  [114, 24],
+  [122, 20],
+  [130, 26],
+  [201, 38],
 ])
-  scene += path(`M${x} ${y}h12v-4h18v4h9v5h8v5h-55v-5h8Z`, "#e6efe0");
-scene += path(
-  "M0 91V68h15v-8h20v-9h16v-9h19v9h15v12h24v9h21v-9h19v-13h15v-8h16v12h13v10h27v-9h18v-13h20v-8h20v12h15v12h17v16h20v17Z",
-  "#7da9a2",
-);
-scene += path(
-  "M0 103V84h22v-8h30v8h27v9h35v-7h23v-9h27v8h31v10h31v-8h21v-11h32v8h41v19Z",
-  "#5d9381",
-);
-scene += rect(0, 103, 320, 97, "#86a667") + rect(0, 104, 320, 5, "#b5c982");
-scene += path(
-  "M203 103h18v12h-15v13h-17v15h-17v18h-15v17h-21v22H79v-18h35v-22h28v-21h24v-16h24v-12h13Z",
-  "#497f87",
-);
-scene += path(
-  "M205 104h11v9h-17v14h-18v15h-20v20h-24v18h-27v20H94v-17h28v-21h26v-21h23v-16h24v-13h10Z",
-  "#76b6b3",
-);
-scene += path("M124 134h66v8h13v16h-10v7h-77v-8H98v-14h26Z", "#c5b17d");
-scene += rect(130, 136, 52, 4, "#e0cd93") + rect(111, 153, 64, 4, "#af9569");
-for (let i = 0; i < 100; i++) {
-  const x = (i * 47 + 13) % 320,
-    y = 111 + ((i * 19) % 89);
-  if (x > 96 && x < 218) continue;
-  scene += rect(x, y, 3, 2, i % 3 ? "#70925d" : "#abc179");
-  if (i % 7 === 0) scene += rect(x, y - 3, 2, 3, "#f0d58a");
+  scene += at(x, y, 1, p("M0 0h3v1h2V0h3v1H6v1H5v1H3V2H2V1H0Z", "497587"));
+// Stepped ridges with sunlit faces.
+for (const [x, y, w] of [
+  [4, 37, 80],
+  [113, 47, 82],
+  [300, 30, 85],
+  [192, 54, 68],
+  [64, 34, 86],
+  [264, 47, 73],
+]) {
+  for (let j = 0; j < 94 - y; j += 3) {
+    const dx = 4 + Math.floor((j * w) / (94 - y)) + rand(3);
+    scene +=
+      r(x - dx, y + j, dx * 2, 3, "689eaa") +
+      r(
+        x + Math.floor(j * 0.38) + rand(4) - 3,
+        y + j,
+        dx - Math.floor(j * 0.38),
+        3,
+        "8cb9b4",
+      );
+  }
+}
+for (let x = -8; x < 332; x += 4) {
+  const y = Math.round(72 + 7 * Math.sin((x - 95) / 38)) + rand(4);
+  scene +=
+    r(x, y, 6, 97 - y, "498987") + r(x, y + 10 + rand(6), 6, 14, "367775");
 }
 scene +=
-  tree(9, 79, 1.1) +
-  tree(45, 94, 0.8) +
-  tree(285, 83, 1) +
-  tree(-14, 113, 1.4) +
-  tree(288, 126, 1.3);
+  r(0, 96, 320, 84, "91bf60") +
+  r(0, 96, 320, 4, "d8df77") +
+  r(0, 100, 320, 4, "bada65") +
+  r(0, 140, 320, 40, "78ad55") +
+  r(0, 163, 320, 17, "619852");
+for (let i = 0; i < 280; i++) {
+  const x = rand(320),
+    y = 102 + rand(78);
+  scene += r(
+    x,
+    y,
+    2 + rand(8),
+    1 + rand(2),
+    ["afce61", "689e50", "c7db68", "549655"][i % 4],
+  );
+  if (i % 5 === 0)
+    scene += r(x + 1, y - 2, 1, 3, "47824b") + r(x + 3, y - 1, 1, 2, "47824b");
+}
+// River bends away behind the pump.
+for (let y = 96; y < 180; y += 3) {
+  const t = (y - 96) / 84,
+    x = Math.round(212 - 137 * t + 13 * Math.sin(t * 9)),
+    w = Math.floor(6 + t * 31);
+  scene +=
+    r(x - w - 5, y, 2 * w + 10, 3, "e8cd82") +
+    r(x - w - 3, y, 2 * w + 6, 3, "976f50") +
+    r(x - w, y, 2 * w, 3, "2389a6") +
+    r(x - w + 3, y, 2 * w - 6, 3, "49ccdb") +
+    r(x - w + rand(w), y, 3 + rand(w), 1, "b3f5e3");
+}
 scene +=
-  rect(26, 164, 38, 4, "#566b4d") +
-  rect(30, 158, 4, 16, "#cbb887") +
-  rect(55, 158, 4, 16, "#cbb887") +
-  rect(26, 161, 38, 3, "#ead59c");
-save("landscape", 320, 200, scene);
+  oval(161, 123, 63, 12, "b89354") +
+  oval(161, 121, 62, 11, "eed18a") +
+  oval(156, 120, 48, 8, "ffe1a0");
+function tree(x, y, s) {
+  let a =
+    oval(0, 0, 15, 2, "50844c") +
+    p("M-5 0v-3h2v-22h6v22h2v3Z", "553e3b") +
+    r(0, -19, 2, 16, "a46a44");
+  for (const [u, v] of [
+    [-8, -18],
+    [7, -20],
+    [0, -27],
+  ]) {
+    a +=
+      oval(u, v, 11, 8, "205752") +
+      oval(u, v - 3, 10, 7, "29805b") +
+      oval(u + 2, v - 6, 8, 4, "61a948") +
+      r(u + 1, v - 10, 6, 2, "acce50") +
+      r(u - 5, v - 5, 4, 2, "87bc4d");
+  }
+  return at(x, y, s, a);
+}
+for (const t of [
+  [5, 109, 1.3],
+  [59, 102, 0.7],
+  [91, 105, 0.55],
+  [305, 104, 1],
+  [24, 131, 1.65],
+  [283, 123, 0.72],
+  [317, 152, 1.9],
+  [-7, 166, 2],
+])
+  scene += tree(...t);
+for (const x of [41, 242]) {
+  scene +=
+    r(x, 130, 38, 3, "80543b") +
+    r(x, 129, 38, 1, "ffe2a0") +
+    r(x, 136, 38, 2, "936543");
+  for (let j = 2; j < 38; j += 15)
+    scene +=
+      r(x + j, 126, 4, 16, "734937") +
+      r(x + j, 126, 3, 13, "d99756") +
+      r(x + j, 126, 4, 2, "ffe4a2");
+}
+for (let i = 0; i < 52; i++) {
+  const x = rand(320),
+    y = 126 + rand(54);
+  if (x > 87 && x < 226) continue;
+  scene +=
+    r(x, y, 5, 2, "377c4a") +
+    r(x + 2, y - 3, 1, 4, "377c4a") +
+    r(x + 1, y - 4, 3, 2, i % 3 ? "ffe269" : "fff9cd") +
+    r(x + 2, y - 3, 1, 1, "ef8346");
+}
+save("landscape", 320, 180, scene);
 let village = "";
 for (const [x, y] of [
-  [3, 20],
-  [46, 2],
-  [75, 35],
+  [42, 3],
+  [4, 23],
+  [73, 33],
 ]) {
-  village +=
-    rect(x + 5, y + 21, 32, 26, "#e2cf9d") +
-    rect(x + 5, y + 43, 32, 4, "#a98c67") +
-    path(
-      `M${x} ${y + 22}v-5h5v-5h5V${y + 7}h5V${y + 2}h12v5h5v5h5v5h5v5Z`,
-      "#80554c",
-    ) +
-    rect(x + 9, y + 17, 25, 4, "#bb795a") +
-    rect(x + 18, y + 29, 9, 18, "#534c47") +
-    rect(x + 8, y + 28, 6, 8, "#567a76") +
-    rect(x + 29, y + 28, 6, 8, "#f6df98");
+  village += at(
+    x,
+    y,
+    1,
+    oval(21, 46, 21, 2, "50804d") +
+      r(3, 20, 36, 26, "76443a") +
+      r(5, 23, 32, 20, "ffdf99") +
+      r(5, 23, 9, 20, "d99660") +
+      r(5, 23, 32, 4, "bb704c") +
+      p("M0 24V16h5v-5h5V6h5V1h12v5h5v5h5v5h5v8Z", "753943") +
+      p("M2 20v-3h5v-5h5V7h5V3h9v5h5v5h5v4h4v3Z", "dc6140") +
+      p("M18 18v-5h3V8h2V4h3v4h5v5h5v5Z", "ff9850") +
+      r(17, 30, 9, 15, "69413a") +
+      r(19, 32, 6, 13, "353f49") +
+      r(8, 30, 6, 7, "315064") +
+      r(29, 30, 6, 7, "315064") +
+      r(30, 31, 4, 4, "ffbf49") +
+      r(15, 44, 13, 2, "f4b66f"),
+  );
 }
 save("village", 120, 90, village);
-for (let f = 0; f < 4; f++) {
-  let p =
-    rect(17, 75, 65, 5, "#607257") +
-    rect(24, 69, 48, 7, "#727d72") +
-    rect(29, 65, 39, 5, "#b8c1a1") +
-    rect(36, 23, 16, 43, "#263f48") +
-    rect(39, 25, 10, 39, "#4c7c7b") +
-    rect(40, 27, 3, 35, "#83b1a0") +
-    rect(32, 59, 24, 7, "#263f48") +
-    rect(36, 59, 15, 3, "#67908a") +
-    rect(33, 20, 23, 9, "#263f48") +
-    rect(36, 20, 17, 4, "#92bba4") +
-    rect(49, 30, 18, 8, "#263f48") +
-    rect(62, 34, 7, 10, "#263f48") +
-    rect(50, 31, 15, 3, "#82b5a6") +
-    rect(38, 13, 10, 7, "#263f48");
-  const dy = [0, 6, 11, 5][f];
-  p +=
-    path(`M42 14h10v${3 + dy}h23v5H49v-${3 + dy}h-7Z`, "#263f48") +
-    rect(69, 16 + dy, 15, 7, "#d3ab69") +
-    rect(71, 16 + dy, 11, 3, "#f5d38b") +
-    rect(41, 16, 4, 4, "#d8d6ae");
-  save(`pump-${f}`, 100, 88, p);
+
+// Cast iron pump. The lever rotates around the brass pin at (44,20).
+const gold = "ffbd23",
+  light = "fff092",
+  rust = "bc6327",
+  teal = "158991",
+  shine = "83ede0",
+  dark = "23516a";
+for (const [f, drop] of [0, 13, 24, 10].entries()) {
+  let body =
+    oval(52, 77, 39, 3, "83714e") +
+    r(18, 69, 68, 8, "374755") +
+    r(20, 70, 64, 5, "818890") +
+    r(21, 67, 62, 5, "bfc3bd") +
+    r(23, 66, 58, 3, "fff0cb");
+  for (const x of [30, 53, 73]) body += r(x, 72, 2, 4, "495869");
+  body +=
+    r(35, 23, 18, 42) +
+    r(38, 25, 12, 38, dark) +
+    r(38, 25, 9, 36, teal) +
+    r(39, 28, 3, 31, shine) +
+    r(44, 29, 2, 29, "35bdb5");
+  for (const [x, y, w] of [
+    [29, 62, 30],
+    [32, 57, 24],
+    [33, 26, 22],
+    [34, 13, 20],
+  ]) {
+    body +=
+      r(x, y, w, 7) +
+      r(x + 2, y + 2, w - 4, 3, teal) +
+      r(x + 3, y + 2, 6, 2, shine);
+  }
+  body +=
+    r(36, 16, 16, 11) +
+    r(38, 18, 12, 8, dark) +
+    r(50, 33, 22, 9) +
+    r(64, 35, 9, 10) +
+    r(51, 35, 19, 4, teal) +
+    r(67, 36, 4, 7, teal) +
+    r(51, 35, 17, 2, shine) +
+    r(63, 42, 11, 4) +
+    r(65, 43, 7, 2, gold) +
+    r(49, 32, 5, 11) +
+    r(50, 34, 2, 7, gold);
+  body +=
+    r(38, 40, 12, 13) +
+    r(39, 41, 10, 11, gold) +
+    p("M43 42h2v2h1v2h1v4h-6v-4h1v-2h1Z", dark) +
+    r(42, 47, 1, 2, shine);
+  const angle = (Math.asin((10 - drop) / 33) * 180) / Math.PI;
+  body +=
+    `<g transform="rotate(${angle} 44 20)">` +
+    r(9, 17, 36, 7) +
+    r(11, 19, 32, 3, "73979f") +
+    r(12, 19, 29, 1, "e0f0d1") +
+    r(5, 15, 17, 11) +
+    r(7, 17, 13, 7, rust) +
+    r(7, 17, 13, 5, gold) +
+    r(8, 17, 11, 2, light) +
+    "</g>" +
+    r(39, 15, 10, 11) +
+    r(41, 17, 6, 7, rust) +
+    r(41, 17, 6, 5, gold) +
+    r(42, 18, 3, 2, light);
+  save("pump-" + f, 100, 88, body);
 }
 save(
   "can",
   24,
   30,
-  rect(5, 0, 13, 3, "#594d3e") +
-    rect(3, 2, 4, 7, "#594d3e") +
-    rect(16, 2, 4, 7, "#594d3e") +
-    rect(2, 8, 21, 20, "#765b33") +
-    rect(0, 10, 21, 16, "#eab94d") +
-    rect(3, 8, 15, 3, "#ffe19a") +
-    rect(3, 12, 3, 12, "#ffda73") +
-    path("M9 13h3v3h3v3h-3v3H9v-3H6v-3h3Z", "#bc883b") +
-    rect(16, 4, 6, 5, "#f6ce68"),
+  r(9, 1, 12, 3) +
+    r(9, 2, 3, 8) +
+    r(18, 3, 3, 8) +
+    r(1, 3, 7, 6) +
+    r(2, 4, 5, 2, "5895ae") +
+    r(0, 8, 23, 19) +
+    r(2, 7, 19, 22) +
+    r(2, 9, 19, 17, rust) +
+    r(2, 9, 17, 15, gold) +
+    r(3, 10, 15, 2, light) +
+    r(3, 12, 2, 11, light) +
+    p("M11 13h2v2h1v2h2v5h-2v1H9v-1H8v-5h2v-2h1Z", "965021") +
+    r(10, 18, 1, 3, light),
 );
 save(
   "water",
-  12,
-  30,
-  rect(3, 0, 4, 9, "#bce9e1") +
-    rect(4, 12, 4, 6, "#d9f6e5") +
-    rect(2, 21, 3, 5, "#bce9e1") +
-    rect(8, 25, 3, 3, "#ecf4dc"),
+  16,
+  32,
+  r(5, 0, 6, 29, "137fa9") +
+    r(6, 0, 4, 29, "55e6ff") +
+    r(6, 1, 2, 9, "efffff") +
+    r(8, 14, 2, 6, "efffff") +
+    r(6, 24, 2, 5, "efffff") +
+    r(2, 19, 2, 4, "cdfbff") +
+    r(12, 9, 2, 3, "cdfbff") +
+    p("M1 26h3v2h8v-2h3v4h-4v2H5v-2H1Z", "b3f6ff"),
 );
 const icons = {
   handle:
-    rect(8, 8, 5, 19, "#75948b") +
-    rect(11, 5, 17, 5, "#d5b472") +
-    rect(22, 5, 7, 7, "#f6d584") +
-    rect(6, 25, 14, 4, "#b5c1a1"),
+    r(6, 6, 8, 23) +
+    r(8, 8, 4, 19, teal) +
+    r(8, 10, 2, 16, shine) +
+    r(3, 26, 16, 6) +
+    r(5, 28, 12, 2, "92b6b9") +
+    r(10, 6, 21, 7) +
+    r(14, 8, 14, 3, "92b6b9") +
+    r(20, 4, 13, 11) +
+    r(22, 6, 9, 7, rust) +
+    r(22, 6, 9, 5, gold) +
+    r(22, 6, 9, 2, light) +
+    r(8, 8, 4, 4, gold),
   solar:
-    rect(5, 6, 24, 17, "#364e67") +
-    rect(7, 8, 20, 13, "#659daa") +
-    path("M13 8h2v13h-2ZM21 8h2v13h-2ZM7 13h20v2H7Z", "#abcbd1") +
-    rect(15, 23, 4, 5, "#bcaa80") +
-    rect(9, 28, 17, 3, "#d5c49a"),
+    r(14, 20, 8, 10) +
+    r(16, 22, 4, 7, "88b2bf") +
+    r(7, 28, 22, 5) +
+    r(9, 30, 18, 1, "e2dfc4") +
+    r(2, 5, 32, 19) +
+    r(4, 7, 28, 15, "98e3f1"),
   filter:
-    rect(10, 4, 15, 25, "#4b777a") +
-    rect(12, 7, 11, 18, "#b7d6b6") +
-    rect(10, 12, 15, 4, "#e6ce8b") +
-    rect(10, 21, 15, 4, "#e6ce8b") +
-    rect(14, 2, 7, 3, "#354b53"),
+    r(13, 2, 10, 6) +
+    r(8, 6, 20, 24) +
+    r(11, 29, 14, 4) +
+    r(10, 8, 16, 20, teal) +
+    r(12, 10, 12, 17, "b1f5ec") +
+    r(13, 17, 10, 9, "359cd0") +
+    r(14, 12, 2, 12, "fffde5") +
+    r(9, 8, 18, 3, gold) +
+    r(9, 26, 18, 3, gold) +
+    r(16, 4, 4, 2, shine),
   crew:
-    rect(13, 4, 9, 9, "#dfbd8b") +
-    rect(12, 3, 11, 4, "#7b5745") +
-    rect(10, 14, 15, 13, "#d6ab54") +
-    rect(12, 27, 5, 5, "#5b6459") +
-    rect(20, 27, 5, 5, "#5b6459") +
-    rect(5, 15, 5, 9, "#dfbd8b") +
-    rect(25, 15, 5, 9, "#dfbd8b"),
+    r(10, 6, 16, 14) +
+    r(12, 10, 12, 9, "bb663d") +
+    r(12, 11, 10, 6, "ed9d64") +
+    r(14, 13, 2, 3) +
+    r(20, 13, 2, 3) +
+    r(9, 5, 18, 6) +
+    r(13, 2, 10, 4) +
+    r(7, 9, 22, 4) +
+    r(11, 6, 14, 4, gold) +
+    r(15, 4, 6, 5, gold) +
+    r(9, 10, 18, 2, light) +
+    r(8, 19, 20, 13) +
+    r(5, 22, 26, 8) +
+    r(7, 24, 22, 4, "d67e4b") +
+    r(10, 21, 16, 9, teal) +
+    r(12, 21, 3, 8, gold) +
+    r(21, 21, 3, 8, gold) +
+    r(12, 26, 12, 4, dark),
   battery:
-    rect(12, 2, 11, 4, "#adc0aa") +
-    rect(8, 6, 19, 24, "#486c61") +
-    rect(11, 9, 13, 18, "#86b978") +
-    path("M18 10h4l-4 7h4l-8 9 2-8h-4Z", "#ffe09a"),
+    r(12, 2, 12, 6) +
+    r(14, 4, 8, 3, "a1c2ca") +
+    r(7, 6, 22, 27) +
+    r(9, 8, 18, 23, "30725e") +
+    r(11, 10, 14, 19, "78c84d") +
+    r(11, 10, 2, 17, "c3f48f") +
+    p("M18 10h6l-5 8h5l-9 11 2-8h-5Z", ink) +
+    p("M19 11h3l-5 8h5l-5 6 1-5h-4Z", light),
 };
-for (const [name, art] of Object.entries(icons)) save(name, 36, 36, art);
+for (const x of [5, 14, 23])
+  for (const y of [8, 15])
+    icons.solar += r(x, y, 8, 6, "26529c") + r(x, y, 8, 2, "4385cf");
+for (const [id, body] of Object.entries(icons)) save(id, 36, 36, body);

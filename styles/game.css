@@ -340,7 +340,7 @@ main {
 .scene {
   height: 438px;
   position: relative;
-  background-size: cover;
+  background-size: max(100%, 660px) 100%;
   background-position: center;
   image-rendering: pixelated;
   isolation: isolate;
@@ -385,7 +385,7 @@ main {
   width: 260px;
   height: 229px;
   left: 50%;
-  top: 90px;
+  top: 76px;
   transform: translateX(-50%);
   background-repeat: no-repeat;
   background-size: contain;
@@ -395,32 +395,33 @@ main {
 }
 .village {
   position: absolute;
-  width: 220px;
-  right: 8px;
-  top: 130px;
+  width: 176px;
+  right: 14%;
+  top: 33%;
   transition: opacity 700ms steps(4);
 }
 .can {
   position: absolute;
   width: 48px;
   height: 60px;
-  left: calc(50% + 37px);
-  top: 248px;
+  left: calc(50% + 39px);
+  top: 232px;
   z-index: 3;
 }
 .water-effect {
   position: absolute;
-  width: 16px;
-  height: 45px;
-  left: calc(50% + 32px);
-  top: 201px;
+  width: 24px;
+  height: 48px;
+  left: calc(50% + 36px);
+  top: 194px;
   z-index: 3;
   opacity: 0;
 }
 .scene.pumping .water-effect,
 .scene.automated .water-effect {
   opacity: 1;
-  animation: water 400ms steps(3) infinite;
+  transform-origin: top;
+  animation: water 160ms steps(3) infinite alternate;
 }
 .pump-control {
   position: absolute;
@@ -1024,7 +1025,7 @@ dialog::backdrop {
 }
 @keyframes water {
   to {
-    transform: translateY(7px);
+    transform: scaleY(1.06);
   }
 }
 @keyframes flash {
@@ -1057,16 +1058,16 @@ dialog::backdrop {
     height: 474px;
   }
   .pump-sprite {
-    top: 110px;
+    top: 94px;
   }
   .can {
-    top: 268px;
+    top: 250px;
   }
   .water-effect {
-    top: 221px;
+    top: 212px;
   }
   .village {
-    top: 145px;
+    top: 34%;
   }
 }
 @media (max-width: 1050px) {
@@ -1109,8 +1110,8 @@ dialog::backdrop {
     display: none;
   }
   .village {
-    right: -35px;
-    width: 190px;
+    right: 3%;
+    width: 145px;
   }
 }
 @media (max-width: 760px) {
@@ -1213,22 +1214,23 @@ dialog::backdrop {
   .pump-sprite {
     width: 240px;
     height: 212px;
-    top: 91px;
+    top: 55px;
   }
   .can {
     width: 43px;
     height: 54px;
-    top: 237px;
-    left: calc(50% + 34px);
+    top: 199px;
+    left: calc(50% + 36px);
   }
   .water-effect {
-    top: 194px;
-    left: calc(50% + 30px);
+    top: 164px;
+    height: 44px;
+    left: calc(50% + 32px);
   }
   .village {
-    width: 180px;
-    right: -45px;
-    top: 128px;
+    width: 126px;
+    right: -12px;
+    top: 37%;
   }
   .pump-control {
     bottom: 27px;

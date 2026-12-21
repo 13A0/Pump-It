@@ -72,6 +72,16 @@ export class AudioManager {
       this.clips[id] = new Audio(src);
       this.clips[id].volume = id === "music" ? 0.15 : 0.3;
     }
+    // Let the splash decay across fast taps without creating unbounded voices.
+    this.pumps = [];
+    if (this.clips.pump) {
+      this.pumps.push(this.clips.pump);
+      for (let i = 1; i < 4; i++) {
+        const voice = this.clips.pump.cloneNode();
+        voice.volume = this.clips.pump.volume;
+        this.pumps.push(voice);
+      }
+    }
     if (this.clips.music) this.clips.music.loop = true;
   }
   toggle() {
@@ -80,12 +90,14 @@ export class AudioManager {
       this.play("music");
     } else {
       for (const clip of Object.values(this.clips)) clip.pause();
+      for (const voice of this.pumps) voice.pause();
     }
     return this.enabled;
   }
   play(id) {
     if (!this.enabled || !this.clips[id]) return;
-    const clip = this.clips[id];
+    const clip = id === "pump" ? this.pumps.shift() : this.clips[id];
+    if (id === "pump") this.pumps.push(clip);
     clip.currentTime = 0;
     clip.play().catch(() => {});
   }

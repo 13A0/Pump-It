@@ -37,7 +37,7 @@ Open **http://127.0.0.1:5173**. Use HTTP rather than opening index.html directly
 | `scripts/systems/project-generator.js` | Recipe generation, variety history and recipe validation          |
 | `data/assets.js`                       | Artwork, animation and sound manifest                             |
 | `assets/pixel/`                        | Original grid-aligned landscape, animated pump, village and icons |
-| `assets/audio/`                        | External placeholder WAV cues                                     |
+| `assets/audio/`                        | Original pump, interface and reward cues                          |
 | `img/`                                 | Original supplied branding and water-can images                   |
 | `tests/`                               | Gameplay/persistence tests and browser interaction tests          |
 
@@ -75,7 +75,7 @@ pump: {
 
 Sheet frames must be equally sized, arranged in a full rectangular grid, and share the displayed pump's aspect ratio. Columns/count control positioning; frameWidth/frameHeight record source geometry. Animation plays once per accepted pump and returns to idle. Reduced-motion preferences disable animation. Scene composition is styled separately from gameplay in the stylesheet.
 
-Change `sounds` paths to your WAV/MP3/OGG assets. Set a cue to `null` to disable it, or set `music` to a file to enable looping music. Sound starts only after the player enables it. Supplied tones are placeholders, not final sound design.
+Run `node scripts/build-audio.js` to regenerate the five original 44.1 kHz WAV cues. Change `sounds` paths to your WAV/MP3/OGG assets. Set a cue to `null` to disable it, or set `music` to a file to enable looping music. Sound starts only after the player enables it.
 
 ## Add content
 
