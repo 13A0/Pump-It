@@ -4,27 +4,37 @@ import {
   milestonePercentages,
 } from "../data/content.js";
 import { fmt, decimal, time } from "./format.js";
+import { remainingObjectives } from "../scripts/systems/projects.js";
+
 const setText = (element, value) => {
   const text = String(value);
   if (element.textContent !== text) element.textContent = text;
 };
 
-function objectiveText(run, project, equipmentLevels) {
-  const objectives = [];
-  if (project.minPumps)
-    objectives.push(
-      `${Math.min(run.pumps, project.minPumps)} / ${project.minPumps} manual pumps`,
+function objectiveText(run, project) {
+  if (run.mode === "complete") return "Expedition complete!";
+  const { pumps, upgrades } = remainingObjectives(run, project);
+  const actions = [];
+  if (pumps)
+    actions.push(`pump ${pumps} more ${pumps === 1 ? "time" : "times"}`);
+  if (upgrades)
+    actions.push(
+      `buy ${upgrades} equipment ${upgrades === 1 ? "level" : "levels"} in the workshop`,
     );
-  if (project.minUpgrades)
-    objectives.push(
-      `${Math.min(
-        equipmentLevels,
-        project.minUpgrades,
-      )} / ${project.minUpgrades} equipment levels`,
-    );
-  return objectives.length
-    ? `Field objectives: ${objectives.join(" · ")}`
-    : "Every drop brings the village to life.";
+  if (!actions.length) {
+    return run.produced >= project.goal
+      ? "Claim your remaining rewards to finish."
+      : "Reach the water target to finish.";
+  }
+  const lead =
+    run.produced >= project.goal ? "Water goal met! To finish," : "Also";
+  return `${lead} ${actions.join(" and ")}.`;
+}
+
+function expeditionStatus(run, paused) {
+  if (run.mode === "complete") return "CLEAN WATER IS FLOWING";
+  if (paused) return "EXPEDITION PAUSED";
+  return "WATER IN MOTION";
 }
 
 function effectLabel(effect) {
@@ -95,8 +105,12 @@ export function createGameView(game, dialog) {
     const percent = Math.min(100, (run.produced / project.goal) * 100);
     $("progress-fill").style.width = `${percent}%`;
     progress.setAttribute("aria-valuenow", Math.floor(percent));
-    setText($("percent"), `${Math.floor(percent)}%`);
-    setText($("objective"), objectiveText(run, project, game.equipmentLevels));
+    setText($("percent"), `${Math.floor(percent)}% water`);
+    setText($("objective"), objectiveText(run, project));
+    $("objective").classList.toggle(
+      "needs-action",
+      run.produced >= project.goal && run.mode !== "complete",
+    );
     setText($("conditions"), project.condition);
     setText($("manual-rate"), `${decimal(rates.tap)} L / pump`);
     setText($("auto-rate"), `${decimal(rates.auto)} L / sec`);
@@ -104,14 +118,7 @@ export function createGameView(game, dialog) {
       pumpLabel,
       `+${decimal(rates.tap * game.comboMultiplier)} L / pump`,
     );
-    setText(
-      $("status"),
-      run.mode === "complete"
-        ? "CLEAN WATER IS FLOWING"
-        : dialog.element.open || run.mode === "paused"
-          ? "EXPEDITION PAUSED"
-          : "WATER IN MOTION",
-    );
+    setText($("status"), expeditionStatus(run, paused));
     setText(
       $("streak"),
       run.streak >= streakLength

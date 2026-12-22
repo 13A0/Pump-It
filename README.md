@@ -22,7 +22,7 @@ The game needs no build step or runtime packages. Use the local server because b
 2. **Pump water.** Make five pumps with less than 1.2 seconds between each pair to earn a ×1.5 streak. Keep pumping to maintain it.
 3. **Buy equipment.** Spending reduces **Available to spend** while **Water contributed** keeps growing. For example, the first solar array adds 8 L per second before modifiers. A storage battery increases automation by 12% per solar level.
 4. **Choose rewards and handle events.** At 25%, 50%, and 75% of the target, choose one of three free rewards. A large gain queues every milestone it crosses. Events can change prices, affect production, or lead to follow-up decisions.
-5. **Finish every objective.** If the water meter reaches 100% and the expedition stays open, check the manual pump and equipment requirements under the meter. You can still earn and spend water.
+5. **Finish every objective.** The percentage tracks water only. Under the meter, the game shows how many more pumps or equipment levels you need. Buying another level of the same item counts. There’s no minimum time to finish.
 6. **Invest your KP.** The skill tree has 12 permanent skills across manual pumping, engineering, research, and project management. Equipment, milestone rewards, and temporary effects reset for each new expedition.
 
 ### Controls

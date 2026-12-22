@@ -2,13 +2,7 @@ import { test, expect } from "@playwright/test";
 import { Game } from "../../scripts/engine.js";
 import { KEY } from "../../scripts/save.js";
 
-test("automatic milestones save immediately and restore the same choices", async ({
-  page,
-}) => {
-  const game = new Game();
-  game.start(game.offers()[0].id);
-  game.add(248, "manual");
-  game.buy("solar");
+async function openSave(page, game) {
   await page.addInitScript(
     ({ key, state }) => {
       if (!localStorage.getItem(key))
@@ -17,6 +11,44 @@ test("automatic milestones save immediately and restore the same choices", async
     { key: KEY, state: game.state },
   );
   await page.goto("/");
+}
+
+test("a full water meter explains the last steps and the final purchase finishes", async ({
+  page,
+}) => {
+  const game = new Game();
+  game.state.offers = ["mountain"];
+  game.start("mountain");
+  game.add(game.project.goal, "manual");
+  while (game.run.pending?.type === "milestone")
+    game.chooseReward(game.run.pending.choices[0]);
+  await openSave(page, game);
+  await expect(page.locator("#percent")).toHaveText("100% water");
+  const objective = page.locator("#objective");
+  await expect(objective).toContainText(
+    "Water goal met! To finish, buy 2 equipment levels",
+  );
+  await page.locator("#pause").click();
+  const handle = page.locator("#upgrade-handle");
+  await handle.click();
+  await expect(objective).toContainText(
+    "buy 1 equipment level in the workshop",
+  );
+  await handle.click();
+  await expect(page.locator("dialog")).toContainText("+3 KP");
+  await page.reload();
+  await expect(page.locator("#kp")).toHaveText("3");
+  await expect(page.locator("dialog")).toContainText("PROJECT COMPLETE");
+});
+
+test("automatic milestones save immediately and restore the same choices", async ({
+  page,
+}) => {
+  const game = new Game();
+  game.start(game.offers()[0].id);
+  game.add(248, "manual");
+  game.buy("solar");
+  await openSave(page, game);
   await page.locator("#pause").click();
   const choices = page.locator(".choice strong");
   await expect(choices).toHaveCount(3);

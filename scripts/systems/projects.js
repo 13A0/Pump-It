@@ -61,11 +61,16 @@ export function equipmentLevels(run) {
   );
 }
 
+export function remainingObjectives(run, project) {
+  return {
+    pumps: Math.max(0, (project.minPumps ?? 0) - run.pumps),
+    upgrades: Math.max(0, (project.minUpgrades ?? 0) - equipmentLevels(run)),
+  };
+}
+
 export function objectiveMet(run, project) {
-  return (
-    run.pumps >= (project.minPumps || 0) &&
-    equipmentLevels(run) >= (project.minUpgrades || 0)
-  );
+  const { pumps, upgrades } = remainingObjectives(run, project);
+  return pumps === 0 && upgrades === 0;
 }
 
 export function complete(game) {

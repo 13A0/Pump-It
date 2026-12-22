@@ -37,14 +37,10 @@ function rewardChoices(random) {
 export function check(game) {
   const run = game.run;
   if (!run || run.pending || run.mode === "complete") return;
-  for (const percent of milestonePercentages) {
-    if (
-      run.produced >= (game.project.goal * percent) / 100 &&
-      !run.milestones.includes(percent)
-    ) {
-      run.milestones.push(percent);
-      run.queue.push(percent);
-    }
+  for (const percent of milestonePercentages.slice(run.milestones.length)) {
+    if (run.produced < (game.project.goal * percent) / 100) break;
+    run.milestones.push(percent);
+    run.queue.push(percent);
   }
   if (run.queue.length) {
     const percent = run.queue.shift();

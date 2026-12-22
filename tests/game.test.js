@@ -2,7 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Game, fresh } from "../scripts/engine.js";
 import { validate, load, createSaveWriter, KEY } from "../scripts/save.js";
-import { validateGenerated } from "../scripts/systems/project-generator.js";
+import {
+  buildProject,
+  validateGenerated,
+} from "../scripts/systems/project-generator.js";
+import { projectArchetypes } from "../data/project-archetypes.js";
+import {
+  projectObjectives,
+  projectConditions,
+} from "../data/project-generation.js";
 
 function start(project = "village") {
   const game = new Game({ ...fresh(), offers: [project] }, () => 0);
@@ -48,6 +56,67 @@ test("equipment objectives stay open after reaching the target", () => {
   validate(game.state);
 });
 
+test("a fast expedition finishes exactly once with either field objective last", () => {
+  const balanced = projectObjectives.find((item) => item.id === "balanced");
+  const uphill = projectConditions.find((item) => item.id === "uphill");
+  const project = buildProject(projectArchetypes[0], 2, 0, balanced, [uphill]);
+  for (const pumpsLast of [true, false]) {
+    const game = new Game({ ...fresh(), legacy: 4000, offers: [project] });
+    game.start(project.id);
+    game.pump();
+    claimRewards(game);
+    while (game.run.pumps < project.minPumps - 1) game.pump();
+    for (let i = 1; i < project.minUpgrades; i++) assert.ok(game.buy("handle"));
+    if (pumpsLast) assert.ok(game.buy("handle"));
+    else game.pump();
+    assert.equal(game.run.mode, "running");
+    const restored = new Game(validate(structuredClone(game.state)));
+    if (pumpsLast) restored.pump();
+    else assert.ok(restored.buy("handle"));
+    assert.equal(restored.run.elapsed, 0);
+    assert.equal(restored.run.mode, "complete");
+    assert.equal(restored.state.points, project.kp);
+    assert.equal(restored.state.completed, 1);
+    validate(restored.state);
+  }
+});
+
+test("restoring a qualified run pays once, after any outstanding decision", () => {
+  for (const pendingEvent of [true, false]) {
+    const game = start();
+    game.add(999, "manual");
+    claimRewards(game);
+    if (pendingEvent) game.triggerEvent("storm");
+    Object.assign(game.run, {
+      mode: "paused",
+      produced: 1000,
+      manualWater: 1000,
+    });
+    const restored = new Game(validate(structuredClone(game.state)));
+    if (pendingEvent) {
+      assert.equal(restored.state.points, 0);
+      assert.ok(restored.chooseEvent(1));
+    }
+    assert.equal(restored.run.mode, "complete");
+    const reloaded = new Game(validate(structuredClone(restored.state)));
+    assert.equal(reloaded.state.points, 1);
+    assert.equal(reloaded.state.history.length, 1);
+  }
+});
+
+test("fractional production reaches the exact target without an extra pump", () => {
+  const game = start();
+  game.add(120, "manual");
+  for (let i = 0; i < 100; i++) {
+    game.add(8.8, "manual");
+    if (game.run.pending?.type === "milestone")
+      game.chooseReward(game.run.pending.choices[0]);
+  }
+  assert.equal(game.run.produced, 1000);
+  assert.equal(game.run.mode, "complete");
+  validate(game.state);
+});
+
 test("automation stops exactly at the milestone and freezes during decisions", () => {
   const game = start();
   game.add(248, "manual");
@@ -58,6 +127,19 @@ test("automation stops exactly at the milestone and freezes during decisions", (
   assert.equal(game.run.autoWater, 2);
   game.tick(1);
   assert.equal(game.run.elapsed, 0.25);
+});
+
+test("automatic completion wins a tie with a scheduled event", () => {
+  const game = start();
+  game.add(996, "manual");
+  for (let i = 0; i < 3; i++) assert.ok(game.chooseReward("supplies"));
+  assert.ok(game.buy("solar"));
+  game.run.nextEvent = 0.5;
+  game.tick(1);
+  assert.equal(game.run.elapsed, 0.5);
+  assert.equal(game.run.produced, 1000);
+  assert.equal(game.run.pending.type, "complete");
+  assert.equal(game.run.eventCount, 0);
 });
 
 test("streaks expire during active play only, including hybrid automation", () => {

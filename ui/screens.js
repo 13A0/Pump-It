@@ -255,7 +255,7 @@ export function createScreens({
       eyebrow: "START AGAIN / KEEP YOUR KNOWLEDGE",
       title: "A fresh start?",
       description:
-        "This project will restart with no water, equipment or temporary effects. Permanent skills and knowledge stay with you.",
+        "Restart with your permanent skills and knowledge. Contributed water, equipment and temporary effects reset.",
       items: [
         {
           id: "restart",
@@ -264,7 +264,9 @@ export function createScreens({
         },
       ],
       onConfirm: () => {
-        if (game.restart()) dismiss();
+        if (!game.restart()) return;
+        notice("Expedition restarted. Your permanent skills are active.");
+        dismiss();
       },
       extra: (actions) =>
         actions.append(

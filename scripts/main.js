@@ -40,6 +40,7 @@ function notice(text) {
 
 function persist() {
   const ok = writeSave(game.state);
+  lastSavedAt = performance.now();
   $("save-status").textContent = ok
     ? "Progress saved on this device"
     : "Saving unavailable — keep this tab open";
@@ -197,10 +198,7 @@ function loop(now) {
   lastFrame = now;
   if (!dialog.element.open && !document.hidden) game.tick(dt);
   sync(false);
-  if (now - lastSavedAt > SAVE_INTERVAL) {
-    persist();
-    lastSavedAt = now;
-  }
+  if (now - lastSavedAt > SAVE_INTERVAL) persist();
   requestAnimationFrame(loop);
 }
 

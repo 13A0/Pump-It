@@ -7,29 +7,41 @@ import * as production from "./systems/production.js";
 import * as progression from "./systems/progression.js";
 import * as projects from "./systems/projects.js";
 import * as events from "./systems/events.js";
+
 const EPSILON = 1e-8;
 const STREAK_SECONDS = 1.2;
 
-function removeExpiredEffects(run) {
+function expireBonuses(run) {
+  if (run.elapsed - run.lastTap >= STREAK_SECONDS - EPSILON) run.streak = 0;
   if (run.effects.some((effect) => effect.left <= EPSILON)) {
     run.effects = run.effects.filter((effect) => effect.left > EPSILON);
   }
 }
 
+// End the step before any timer can change production or interrupt play.
+function timeUntilChange(run) {
+  let seconds = run.nextEvent - run.elapsed;
+  if (run.streak) {
+    seconds = Math.min(seconds, run.lastTap + STREAK_SECONDS - run.elapsed);
+  }
+  for (const effect of run.effects) seconds = Math.min(seconds, effect.left);
+  return seconds;
+}
+
 function nextWaterTarget(game) {
   const run = game.run;
-  const milestone = milestonePercentages.find(
-    (percent) => !run.milestones.includes(percent),
-  );
+  const milestone = milestonePercentages[run.milestones.length];
+  if (milestone) return (game.project.goal * milestone) / 100;
+  return run.produced < game.project.goal ? game.project.goal : Infinity;
+}
 
-  if (milestone) {
-    return (game.project.goal * milestone) / 100;
-  }
-  if (run.produced < game.project.goal && game.objectiveMet()) {
-    return game.project.goal;
-  }
-
-  return Infinity;
+// Fractional gains can leave a whole liter or a 25% milestone just out of reach.
+function addWater(total, amount) {
+  const sum = total + amount;
+  const nearestQuarter = Math.round(sum * 4) / 4;
+  return nearestQuarter > total && Math.abs(sum - nearestQuarter) < 1e-9
+    ? nearestQuarter
+    : sum;
 }
 
 export const fresh = () => ({
@@ -48,6 +60,8 @@ export class Game {
   constructor(state = fresh(), random = Math.random) {
     this.state = state;
     this.random = random;
+    // A restored run may already qualify without another pump or purchase.
+    this.check();
   }
 
   get run() {
@@ -131,9 +145,10 @@ export class Game {
   add(amount, source) {
     const run = this.run;
     if (this.blocked || !Number.isFinite(amount) || amount <= 0) return;
-    run.wallet += amount;
-    run.produced += amount;
-    run[source === "manual" ? "manualWater" : "autoWater"] += amount;
+    const counter = source === "manual" ? "manualWater" : "autoWater";
+    run.wallet = addWater(run.wallet, amount);
+    run.produced = addWater(run.produced, amount);
+    run[counter] = addWater(run[counter], amount);
     this.check();
   }
 
@@ -158,7 +173,9 @@ export class Game {
   }
 
   chooseEvent(index) {
-    return events.chooseEvent(this, index);
+    if (!events.chooseEvent(this, index)) return false;
+    this.check();
+    return true;
   }
 
   queueDueEvent() {
@@ -167,34 +184,22 @@ export class Game {
 
   tick(dt) {
     if (this.blocked || !Number.isFinite(dt) || dt <= 0) return;
+    const run = this.run;
+    expireBonuses(run);
+    if (this.queueDueEvent()) return;
     let remaining = Math.min(dt, 1);
     while (remaining > EPSILON && !this.blocked) {
-      if (this.queueDueEvent()) break;
-      const run = this.run;
-      const streakLeft = run.lastTap + STREAK_SECONDS - run.elapsed;
-      if (streakLeft <= EPSILON) run.streak = 0;
-      // Integrate only to the next state change, so frame size cannot extend bonuses.
-      let step = Math.min(remaining, run.nextEvent - run.elapsed);
-      if (run.streak > 0) step = Math.min(step, streakLeft);
-      removeExpiredEffects(run);
-      for (const effect of run.effects) {
-        step = Math.min(step, effect.left);
-      }
       const rate = this.rates().auto;
       const waterLeft = nextWaterTarget(this) - run.produced;
       const targetTime = rate > 0 ? waterLeft / rate : Infinity;
-      // Stop at decisions as well as timed effects; slow frames must not overshoot.
-      if (targetTime <= 0) {
-        this.check();
-        continue;
-      }
-      step = Math.min(step, targetTime);
+      const step = Math.min(remaining, timeUntilChange(run), targetTime);
+
       run.elapsed += step;
-      for (const effect of run.effects) effect.left -= step;
-      removeExpiredEffects(run);
-      if (run.elapsed - run.lastTap >= STREAK_SECONDS - EPSILON) run.streak = 0;
-      this.add(step === targetTime ? waterLeft : rate * step, "auto");
       remaining -= step;
+      for (const effect of run.effects) effect.left -= step;
+      expireBonuses(run);
+      // An earned milestone or completion takes priority over a simultaneous event.
+      this.add(step === targetTime ? waterLeft : rate * step, "auto");
       this.queueDueEvent();
     }
   }

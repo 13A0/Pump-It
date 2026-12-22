@@ -171,9 +171,10 @@ function validateMilestones(run, goal) {
   // Each reached milestone is either claimed, on screen, or waiting in order.
   const unclaimed = reached.slice(run.bonuses.length);
   const choosing = run.pending?.type === "milestone";
+  const hasUnclaimed = unclaimed.length > 0;
   if (
     run.bonuses.length > reached.length ||
-    choosing !== unclaimed.length > 0 ||
+    choosing !== hasUnclaimed ||
     (choosing && run.pending.percent !== unclaimed[0]) ||
     !sameItems(run.queue, unclaimed.slice(1))
   )

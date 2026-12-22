@@ -332,8 +332,15 @@ main {
   color: #65655d;
 }
 .progress-caption b {
+  white-space: nowrap;
   color: #514724;
   font-weight: 400;
+}
+.progress-caption .needs-action {
+  color: var(--ink);
+  background: #fff1b1;
+  border-left: 4px solid var(--yellow);
+  padding: 4px 8px;
 }
 
 /* Pump scene */
