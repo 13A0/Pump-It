@@ -1,140 +1,130 @@
 # Pump It!
 
-An asset-driven incremental strategy game about clean-water projects. No runtime dependencies, build step, account, or server-side storage. The original pump/streak/upgrade/milestone loop and provided charity: water branding remain.
+Build a clean-water supply for a community, one pump at a time. Spend water on equipment, respond to field events, and earn knowledge points (KP) to improve future expeditions.
 
-## Run
+Pump It! is an independent educational browser game featuring charity: water branding. Water amounts and project outcomes are fictional.
 
-Use Node.js 20+:
+## Quick start
+
+With Node.js 20 or newer, run this command from the project root.
 
 ```sh
 npm start
 ```
 
-Open **http://127.0.0.1:5173**. Use HTTP rather than opening index.html directly, because browsers restrict ES modules under file URLs. Deploy by serving these static files.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Press **Ctrl+C** in the terminal to stop the server.
 
-## Included systems
+The game needs no build step or runtime packages. Use the local server because browsers restrict ES modules when you open `index.html` directly. For static hosting, publish `index.html` alongside `assets/`, `data/`, `img/`, `scripts/`, `styles/`, and `ui/`. Keep their relative paths intact.
 
-- Procedurally generated expeditions across five location types, with progressively higher targets and independent objectives/conditions. Each set has Easy, Medium and Hard options. Coastal locations unlock after two completions; wetland restoration requires Go further.
-- Five equipment types with solar/battery synergy, five milestone rewards, active streaks, and unlockable critical pumps.
-- Twelve permanent skills in four connected branches with costs and prerequisites.
-- Six event definitions, including a storm/cleanup chain, resource spending, timed penalties, price changes, risky repairs and skill-gated choices.
-- Full-run persistence, legacy progression import, keyboard/touch controls, external image/audio assets, reduced-motion support and guarded decision dialogs.
+## How to play
 
-## Structure
+1. **Choose an expedition.** Compare the water targets, field objectives, and conditions on the Easy, Medium, and Hard cards. Select a card and confirm.
+2. **Pump water.** Make five pumps with less than 1.2 seconds between each pair to earn a ×1.5 streak. Keep pumping to maintain it.
+3. **Buy equipment.** Spending reduces **Available to spend** while **Water contributed** keeps growing. For example, the first solar array adds 8 L per second before modifiers. A storage battery increases automation by 12% per solar level.
+4. **Choose rewards and handle events.** At 25%, 50%, and 75% of the target, choose one of three free rewards. A large gain queues every milestone it crosses. Events can change prices, affect production, or lead to follow-up decisions.
+5. **Finish every objective.** If the water meter reaches 100% and the expedition stays open, check the manual pump and equipment requirements under the meter. You can still earn and spend water.
+6. **Invest your KP.** The skill tree has 12 permanent skills across manual pumping, engineering, research, and project management. Equipment, milestone rewards, and temporary effects reset for each new expedition.
 
-| File/directory                         | Purpose                                                           |
-| -------------------------------------- | ----------------------------------------------------------------- |
-| `index.html`                           | Semantic gameplay layout and native dialog                        |
-| `styles/game.css`                      | Responsive interface and feedback                                 |
-| `scripts/main.js`                      | Browser startup, input, game loop and saving                      |
-| `scripts/engine.js`                    | DOM-independent gameplay state transitions                        |
-| `scripts/save.js`                      | Save validation, persistence and migration                        |
-| `scripts/assets.js`                    | Asset loading, animation and audio                                |
-| `scripts/systems/`                     | Production, progression, events and expedition lifecycle          |
-| `ui/game-view.js`                      | Dashboard, equipment prices, effects and journal                  |
-| `ui/screens.js`                        | Expedition selection, decisions, results, skills and help         |
-| `ui/dialog.js`                         | Shared input guard, selection and confirmation                    |
-| `data/content.js`                      | Upgrades, skills, rewards, events and frozen legacy project data  |
-| `data/project-archetypes.js`           | Location and story definitions                                    |
-| `data/project-generation.js`           | Difficulty tiers, independent objectives and condition budgets    |
-| `scripts/systems/project-generator.js` | Recipe generation, variety history and recipe validation          |
-| `data/assets.js`                       | Artwork, animation and sound manifest                             |
-| `assets/pixel/`                        | Original grid-aligned landscape, animated pump, village and icons |
-| `assets/audio/`                        | Original pump, interface and reward cues                          |
-| `img/`                                 | Original supplied branding and water-can images                   |
-| `tests/`                               | Gameplay/persistence tests and browser interaction tests          |
+### Controls
 
-## Visual design
+| Action                      | Mouse or touch                     | Keyboard                                                                       |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
+| Pump                        | Click or tap **Pump water**        | Press **Space** on the playfield or **Enter** or **Space** on the focused pump |
+| Pause or resume             | Select **Pause** or **Resume**     | Press **P**                                                                    |
+| Make a decision             | Select an option, then **Confirm** | Use **Tab** to move and **Enter** or **Space** to activate each button         |
+| Restart the same expedition | Select **Restart** and confirm     | Tab to **Restart** and follow the prompts                                      |
 
-The Riverlands art direction uses a charity: water yellow-and-white interface, charcoal pixel outlines, chunky framed controls, and original pixel scenery. Press Start 2P is used for display text; VT323 keeps gameplay information readable. Both fonts are bundled locally in `assets/fonts/`, with their SIL Open Font License files. No external font service is required. Motion respects reduced-motion preferences.
+Dialogs pause the game. Release held controls and wait briefly for the buttons to activate. You can switch options until you confirm. **Escape** cannot skip a required decision.
 
-## Replace assets
+Sound starts off. Use **Sound off** to enable it. The game respects your device’s reduced-motion setting.
 
-The original pixel SVGs are standalone image files, not artwork drawn by gameplay code. Regenerate them with `node scripts/build-pixel-art.js`. Replace them with PNG, WebP, SVG, GIF or other browser-supported images by editing **data/assets.js**. Transparent pump artwork should use the existing 100×88 aspect ratio for the easiest replacement.
+## Saves and recovery
 
-```js
-// Static image
-pump: { src: 'assets/my-art/pump.png' }
+The game stores progress in the browser’s `localStorage` under `pump-it-v2`. It saves every three seconds during play and when you make purchases, open or resolve decisions, change tab visibility, or leave the page. An abrupt shutdown can lose the last unsaved interval.
 
-// Individual animation frames
-pump: {
-  src: 'assets/my-art/pump-idle.png',
-  animation: {
-    frames: ['assets/my-art/pump-0.png', 'assets/my-art/pump-1.png'],
-    fps: 16
-  }
-}
+| What you see                                         | What to do                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The game is paused after switching tabs or reloading | Resolve any pending decision, then select **Resume**. Time and production stop while hidden, paused, or in a menu.     |
+| The same expedition choices appear again             | Saved offers and active projects keep their original targets and conditions. Complete an expedition to get a new set.  |
+| Progress appears missing                             | Check the browser profile, protocol, hostname, and port. For example, `localhost` and `127.0.0.1` have separate saves. |
+| **Saving unavailable**                               | Keep the tab open and check browser storage permissions. The game retries failed writes.                               |
 
-// Regular rectangular sprite sheet
-pump: {
-  src: 'assets/my-art/pump-idle.png',
-  animation: {
-    sheet: 'assets/my-art/pump-sheet.png',
-    frameWidth: 400, frameHeight: 350,
-    columns: 4, count: 8, fps: 16
-  }
-}
-```
+If no v2 save exists, the game imports points, completed projects, and permanent pump boosts from `pump-it-progress` and leaves that key intact. If a save fails validation, the game displays a notice and starts fresh. Subsequent saves can overwrite the invalid data.
 
-Sheet frames must be equally sized, arranged in a full rectangular grid, and share the displayed pump's aspect ratio. Columns/count control positioning; frameWidth/frameHeight record source geometry. Animation plays once per accepted pump and returns to idle. Reduced-motion preferences disable animation. Scene composition is styled separately from gameplay in the stylesheet.
+## Development
 
-Run `node scripts/build-audio.js` to regenerate the five original 44.1 kHz WAV cues. Change `sounds` paths to your WAV/MP3/OGG assets. Set a cue to `null` to disable it, or set `music` to a file to enable looping music. Sound starts only after the player enables it.
-
-## Add content
-
-Edit **data/content.js**. Content is trusted developer-authored configuration, not untrusted remote input. Keep IDs unique and stable: saved games refer to them.
-
-**Equipment:** add `id`, `name`, `description`, `cost`, `growth`, `icon`, and `effect`; add its icon to the asset manifest. Supported additive effects: `tap`, `auto`, `power`, `synergy`. `power: .18` adds 18 percentage points to global production. `synergy` boosts automation per solar level. Prices are base × growth^level × project cost × permanent discount × temporary cost multipliers, rounded up.
-
-**Milestone rewards:** add `id`, `name`, `description`, and `effect`, using production keys above or `wallet` for spendable supplies. Three distinct rewards are drawn at each of 25%, 50% and 75% completion.
-
-**Skills:** add `id`, `branch`, `name`, `cost`, `requires` (IDs), `description`, and `effect`. The renderer groups branches in declaration order. Keep visual branches as linear prerequisite chains; cross-branch prerequisites are enforced and named, but arbitrary graph edges need renderer work. Supported effects: `manual`, `automation`, `combo`, `crit`, `discount`, `hybrid`, `luck`, `resilience`, `protocol`, `starting`, `kp`, `access`. New mechanic types require engine support, not only descriptions.
-
-**Projects:** add setting-only locations to `data/project-archetypes.js` using a stable `id`, `name`, `description`, `location`, and optional `unlock` (completion count) or `skill` gate. Add independent conditions and objectives in `data/project-generation.js`; see Progressive project generation below for the difficulty, budget and persistence rules. Keep three initially available locations. Water remains earnable after the target while other objectives are unfinished.
-
-**Events:** define `id`, `name`, `category`, `description`, and `choices`. Choice `cost` is a fraction of the target; `skill` gates an option. Timed `effect` supports multiplicative `production`, `manual`, `auto`, `cost`, with a `name` and `duration`. Negative durations scale by project severity and resilience. `risk` selects `success`/`failure` effects; research and regulator levels improve odds. `followup` queues an event ID at the next interval. Mark that event `followupOnly` to exclude it from normal draws. Always provide a free, ungated, recoverable choice. Keep descriptions consistent with configured effects.
-
-## Save and timing rules
-
-`pump-it-v2` localStorage stores permanent progression, history, offers, the active run, effects and pending decisions. Saves happen every three seconds and on purchases, decisions, page exit and visibility changes. Loaded runs are paused. A browser that suppresses page-exit events may lose the last unsaved interval.
-
-If no v2 save exists, the original `pump-it-progress` points, completion count and +2-per-tap permanent boosts migrate automatically. The original key is not deleted. Invalid saves recover to a fresh state with a notice; unavailable storage leaves gameplay functional with a save warning. Progress belongs to the browser and origin, including port.
-
-All time is active-play time. Menus, pause and hidden tabs freeze production, event timers and effects. There is no offline production. Long frames are capped at one simulated second; effect expiration is integrated at the expiration boundary. Manual rate excludes combo/critical bonuses. Completion pays once. Large gains queue every crossed milestone before completion. New projects reset temporary progress and preserve knowledge/skills.
-
-## Popup input protection
-
-The dialog moves focus from the pump, blocks gameplay, and waits once on opening for released controls plus 450 ms of input quiet, with a minimum 650 ms settling interval. Only fresh pointer-down or non-repeated activation keys authorize button clicks. After this initial guard, choices can be selected and switched immediately without restarting the delay. Selecting a choice never applies it: a separate confirmation gesture is required and is available immediately. Repeated taps in the original pump/choice location cannot commit a reward. Escape cannot skip mandatory decisions; other screens have explicit return controls.
-
-## Test
+Install the development tools from the lockfile, then run the checks.
 
 ```sh
-npm install
+npm ci
 npm test
 npm run test:browser
 npm run format:check
 ```
 
-Browser tests use installed Microsoft Edge. On other systems change `channel` in `playwright.config.js`, or remove it and run `npx playwright install chromium`. Playwright and Prettier are development-only dependencies. Screenshots go to ignored `test-results/`.
+- [Node tests](tests/game.test.js) cover production timing, skill prerequisites, events, objectives, rewards, target rounding, restarts, and save recovery.
+- [Playwright tests](tests/browser/game.spec.js) cover keyboard input, touch controls in an emulated phone viewport, paused reloads, automatic milestone recovery, and expedition completion.
+- `npm run format:check` checks formatting without editing files. `npm run format` applies Prettier.
 
-The Node tests cover production timing, streaks, skill prerequisites, event choices and follow-ups, objectives, rewards, restarts, generated targets, and save recovery. The browser tests cover keyboard input, held keys, touch controls, paused reloads, automatic milestone recovery, and completing an expedition.
+Playwright starts the local server automatically or reuses one on port 5173. The default configuration uses installed Microsoft Edge. To use bundled Chromium, remove `channel: "msedge"` from [playwright.config.js](playwright.config.js) and run `npx playwright install chromium`.
 
-## Progressive project generation
+### Where to make changes
 
-New expeditions combine a location from `data/project-archetypes.js` with an independent objective and condition recipe from `data/project-generation.js`. The old `projects` export in `data/content.js` is frozen compatibility data for existing saves; edit the new files for new gameplay content.
+| Area                                        | Files                                                                                                                                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout and responsive styles                | [index.html](index.html), [game.css](styles/game.css)                                                                                                                  |
+| Browser input, game loop, and saving        | [main.js](scripts/main.js), [save.js](scripts/save.js)                                                                                                                 |
+| Game state and simulation                   | [engine.js](scripts/engine.js), [gameplay systems](scripts/systems/)                                                                                                   |
+| Dashboard, menus, and confirmation controls | [game-view.js](ui/game-view.js), [screens.js](ui/screens.js), [dialog.js](ui/dialog.js)                                                                                |
+| Equipment, rewards, skills, and events      | [content.js](data/content.js)                                                                                                                                          |
+| Locations, difficulty, and generation       | [project-archetypes.js](data/project-archetypes.js), [project-generation.js](data/project-generation.js), [project-generator.js](scripts/systems/project-generator.js) |
+| Artwork, animation, and audio               | [asset manifest](data/assets.js), [asset loader](scripts/assets.js)                                                                                                    |
 
-Each completion advances the expedition number. Every tier's water target increases by 14% of its original base target per completion, rounded up to 25 L. This is linear growth, not compounding exponential growth; relative increases get gentler over time. Easy/Medium/Hard remain relative choices within the current expedition. KP rewards gain one point every four completions. A project can finish only after its water target and **all** displayed objectives are met.
+The simulation advances by at most one second per frame. It stops at effect expirations, streak changes, events, milestones, and completion boundaries. The dashboard refreshes up to 10 times per second during automatic production and immediately after player actions.
 
-Objectives include supply delivery, manual participation, equipment installation, and combined participation/equipment goals. Their requirements increase gradually (capped at 200 manual pumps and 12 equipment levels). Conditions are rolled independently, subject to unlock levels and a penalty budget. Later Medium/Hard offers can combine two conditions after six completions. Production never falls below 70% manual or 65% automatic from project conditions; equipment markup is capped at 35%, incident duration at ×1.65, and event intervals at a minimum 20 seconds (32 for Easy). Temporary event effects can still alter those rates during play.
+### Expedition progression
 
-The generator avoids the last 18 offered location/objective/condition combinations, preferring distinct conditions and distinct locations within each set. If a configurable pool is exhausted, it reuses the least-recent combination; its water requirement still advances. Restarting does not increase difficulty or reroll conditions. Offers and active recipes are saved exactly, so reopening menus or reloading cannot reroll them. Existing active projects and old saved offers retain their original requirements; newly generated sets use the new progression.
+| Difficulty | Starting target | Base KP | Minimum event interval |
+| ---------- | --------------: | ------: | ---------------------: |
+| Easy       |         1,000 L |       1 |                   32 s |
+| Medium     |         3,000 L |       3 |                   20 s |
+| Hard       |         6,000 L |       5 |                   20 s |
 
-Add locations without copying mechanical modifiers. Add objective/condition definitions with stable IDs and appropriate unlock levels and weights. Keep at least three initially available locations. New objective kinds require matching goal construction and completion checks. Do not change old recipe definitions in a shipped save version without a migration: saved numeric requirements are checked against their recipe to reject corrupted state.
+Each completion adds 14% of the tier’s **original** target. Round the result up to the nearest 25 L. For example, Easy starts at 1,000 L, rises to 1,150 L after one completion, and reaches 1,700 L after five. Each tier also gains 1 KP every four completions.
 
-## Maintenance and performance
+- Coastal locations unlock after two completions. Wetlands require the **Go further** skill.
+- Manual and equipment objectives cap at 200 pumps and 12 equipment levels. Medium and Hard can combine two conditions after six completions.
+- Project conditions keep manual production at or above 70% and automation at or above 65%. Equipment markup caps at 35% and incident duration at ×1.65. Temporary event effects can change these rates.
+- Each set uses three distinct locations. The generator tries to avoid the last 18 location, objective, and condition combinations. If it runs out, it reuses the least recent eligible combination.
 
-The browser controller in `scripts/main.js` handles input and advances the simulation. When the game needs a decision, `ui/screens.js` builds the screen and `ui/dialog.js` handles selection and confirmation. `ui/game-view.js` owns HUD rendering and caches its DOM references; `ui/format.js` shares number/time formatters. Automatic HUD updates run at 10 Hz, while clicks, purchases and new decisions render immediately. Paused/menu screens skip recurring HUD work. Milestones, effects and journal lists rebuild only when their visible content changes. Input-guard polling runs only while a dialog is waiting to become interactive.
+### Adding content safely
 
-The simulation remains independent of the HUD refresh rate. It integrates at effect, streak, event, milestone and completion boundaries without fixed-size substeps, so changing frame duration cannot extend a production bonus or generate extra water before a decision. Unchanged successful save payloads skip localStorage writes; failed writes are retried normally. Save validation checks milestone accounting, rejects future tap timestamps and supports new generated locations independently of frozen legacy templates. Asset preloads are deduplicated; replacing an animation clears its previous timer and sprite-sheet positioning. Turning sound off stops all playing cues.
+Keep IDs stable across releases. Saved games refer to them. The game validates generated projects against their original definitions, including display text and numeric requirements. Provide a migration before changing definitions used by existing saves. Keep the legacy `projects` export in `data/content.js` intact.
 
-Project generation filters compact recipes, then builds only the three chosen display objects. Set `growthPercent` in `data/project-generation.js` as a whole percentage. New targets use integer arithmetic to avoid adding 25 L at exact rounding boundaries. Existing v2 offers and active projects keep their original targets.
+- **Locations and rules.** Add locations in `data/project-archetypes.js` and keep at least three available from the start. Define objectives and weighted conditions separately in `data/project-generation.js`. Set `growthPercent` as a whole percentage. New objective types also need generation, display, and completion logic.
+- **Equipment and rewards.** Production effects use `tap`, `auto`, `power`, and `synergy`. A reward can also add `wallet` for spendable water. Keep at least three distinct rewards available.
+- **Skills.** Set the branch, KP cost, prerequisite IDs in `requires`, and a supported effect. The tree displays branches in declaration order.
+- **Events.** Set `cost` as a fraction of the target. Use `skill` to gate a choice, `risk` for success and failure outcomes, or `followup` to schedule another event. Mark follow-up-only events with `followupOnly`. Always include a free choice that requires no skill.
+
+### Artwork and audio
+
+The game bundles Press Start 2P and VT323 with their licenses in [assets/fonts/](assets/fonts/). Update [data/assets.js](data/assets.js) to replace sprites and sound cues. The pump supports a static image, a list of animation frames, or a rectangular sprite sheet. Keep the 100×88 aspect ratio for each frame.
+
+```js
+const pump = {
+  src: "assets/pixel/pump-0.svg",
+  animation: {
+    frames: ["assets/pixel/pump-0.svg", "assets/pixel/pump-1.svg"],
+    fps: 16,
+  },
+};
+```
+
+For a sprite sheet, replace `frames` with `sheet`, `columns`, and `count`. Use equal-sized frames. For audio, set a cue to a WAV, MP3, or OGG path, or use `null` to disable it. Assign a file to `music` for looping playback.
+
+The following commands **overwrite generated files** in `assets/pixel/` and `assets/audio/`. Run them only when rebuilding the bundled assets.
+
+```sh
+node scripts/build-pixel-art.js
+node scripts/build-audio.js
+```
